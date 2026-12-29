@@ -38,3 +38,7 @@ Thumbs.db
 *.tsv
 *.ods
 *.pdf
+
+# Offline manager packages
+*.oyudent
+.oyudent-manager/

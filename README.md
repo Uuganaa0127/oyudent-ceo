@@ -1,4 +1,4 @@
-# Oyudent CEO 2.2.0
+# Oyudent CEO 2.3.0
 
 Run budgets, course reviews, payroll, projects and customer surveys from one Windows PC or Mac. Choose English or Mongolian in the app. Records stay in a SQLite database on the host. All financial totals use MNT.
 
@@ -10,9 +10,14 @@ Run budgets, course reviews, payroll, projects and customer surveys from one Win
 | --- | --- | --- |
 | Try fictional data, reset on exit | `Demo-Windows.cmd` | `Demo-Mac.command` |
 | Create the CEO account and work locally | `Start-Windows.cmd` | `Start-Mac.command` |
+| Work offline as a manager | `Manager-Windows.cmd` | `Manager-Mac.command` |
 | Collect survey answers from phones | `Survey-LAN-Windows.cmd` | `Survey-LAN-Mac.command` |
 
-Run one mode at a time. Finish setup on the host. Local and Survey LAN modes use the same data. Demo uses a separate temporary database. If upgrading from Oyudent Budget 1.0 or CEO 2.0–2.1, stop the previous server and back up the full `.oyudent-budget` directory before starting. See the [setup and backup guide](START-HERE.md) for terminal commands, custom storage, staff access and HTTPS.
+Run one mode at a time. Finish setup on the host. Local and Survey LAN modes use the same data. Demo uses a separate temporary database. If upgrading from Oyudent Budget 1.0 or CEO 2.0–2.2, stop the previous server and back up the full `.oyudent-budget` directory before starting. See the [setup and backup guide](START-HERE.md) for terminal commands, custom storage, staff access and HTTPS.
+
+## Exchange manager files
+
+Open **Manager files** on the CEO computer to share one department or all departments. The manager opens the encrypted file in a separate workspace, updates staff records, plans shifts, submits hours and logs expenses. **Export all data** returns the assigned records to the CEO. Compare individual fields and choose which changes to apply. [Follow the step-by-step guide in English and Mongolian](MANAGER.md).
 
 ## Manage employee hours and budgets
 

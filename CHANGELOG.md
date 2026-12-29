@@ -1,6 +1,13 @@
 # Oyudent CEO release history
 
-## 2.2.0 · 30 December 2026
+## 2.3.0 · 30 December 2026
+
+- [Manager files](MANAGER.md) lets the CEO share a single department or all teams with an offline manager on Mac or Windows. Sharing pay rates is optional.
+- Managers can return all assigned employee records, leave, timesheets, planning items, requests, spending and new receipts in one encrypted file.
+- The CEO can compare fields, check selected spending and budget totals, and apply individual changes. The app blocks conflicts, keeps missing records and records import history. Approvals stay with the CEO.
+- **Staff planner** tracks shifts, breaks, training, expiring certificates, onboarding and check-ins. It flags overlapping shifts and exports a filtered CSV.
+
+## [2.2.0](https://github.com/Uuganaa0127/oyudent-ceo/commit/883e7c8281bd3b7366f8761b36e3eed8f2e5457f) · 30 December 2026
 
 - The **Employees** page brings together employment records, contract end dates, private pay settings, invitations, leave approvals and staff access. Department users see **My work** with their own requests and links to common tasks.
 - [Import roster](ROSTER.md) previews up to 200 new employees at a time. The CEO can create an invitation later to link a login to existing hours.

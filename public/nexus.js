@@ -64,6 +64,10 @@ CEO.pages.map=ctx=>{
  for(const p of w.proposals)leaf('planning',p.id,p.title,p.dept+' · '+date(p.due),'proposals',null,p.id);
  leaf('team','staffRecords',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил'),t('Profiles & leave','Бүртгэл, чөлөө'),'hr');
  leaf('team','hours',t('Timesheets','Цагийн бүртгэл'),t('Upload or review hours','Цаг оруулах, хянах'),'timesheets');
+ if(admin){
+   leaf('team','handoff',t('Manager files','Менежерийн файл'),s.exchange.history.length+' '+t('recent imports','сүүлийн импорт'),'exchange');
+   leaf('team','planner',t('Staff planner','Ажлын төлөвлөгөө'),s.staffwork.items.filter(r=>r.status==='planned').length+' '+t('planned','төлөвлөсөн'),'staffwork');
+ }
  leaf('team','org',t('Org chart','Бүтэц'),s.people.length+' '+t(s.people.length===1?'person':'people','хүн'),'people');
  if(admin)leaf('team','invites',t('Departments','Хэлтсүүд'),t('Manage access','Эрх удирдах'),'teams');
  for(const person of s.people)leaf('team',person.id,person.name,person.dept,'people',null,person.id);

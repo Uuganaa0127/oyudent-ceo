@@ -69,8 +69,8 @@ def _date(body,k):
     return srv.date_field(dict(date=body[k])) if body.get(k) else ""
 
 
-def _save(db,body):
-    key = srv.uid(body,"person") if body.get("person") else str(uuid.uuid4())
+def _save(db,body,*,new_id=None):
+    key = srv.uid(body,"person") if body.get("person") else (new_id or str(uuid.uuid4()))
     old = next((r for r in directory(db) if r["person"]==key),None) if body.get("person") else None
     srv.check(old or not body.get("person"),"Employee not found.",404)
     rev = srv.amount(body,"rev")
@@ -126,14 +126,14 @@ def _invite(db,user,body):
     return dict(id=key,code=result["code"])
 
 
-def _leave(db,user,body):
+def _leave(db,user,body,*,new_id=None):
     action = body["action"]
     if action=="hr.request":
         person = srv.uid(body,"person") if user["admin"] and body.get("person") else user["id"]
         srv.check(user["admin"] or body.get("person",person)==person, "Submit only your own leave.",403)
         member = employee(db,person)
         srv.check(member,"Choose an active employee.")
-        key = str(uuid.uuid4())
+        key = new_id or str(uuid.uuid4())
         start,end = _date(body,"start"),_date(body,"end")
         kind = srv.field(body,"kind")
         srv.check(start and end and start<=end and kind in LEAVE,"Check leave type and dates.")

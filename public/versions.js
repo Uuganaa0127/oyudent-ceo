@@ -4,12 +4,12 @@
   CEO.pages.versions = ({s,id,root,t,esc:e,num,api,modal,close,toast,go,icon}) => {
     if (!s.user.admin) return;
     const kinds = {
-      employee:t('Employees','Ажилтан'), leave:t('Leave','Чөлөө'), hours:t('Timesheets','Цагийн бүртгэл'),
+      staffwork:t('Staff planner','Ажилтны төлөвлөгөө'), employee:t('Employees','Ажилтан'), leave:t('Leave','Чөлөө'), hours:t('Timesheets','Цагийн бүртгэл'),
       payroll:t('Payroll','Цалин'), budget:t('Budgets','Төсөв'), project:t('Project activity','Төслийн үйл явц'),
       goal:t('Goals','Зорилго')
     };
     const actions = {
-      import:t('Imported','Импортолсон'), baseline:t('Starting copy','Анхны хуулбар'), restore:t('Restored','Сэргээсэн'),
+      apply:t('Manager import','Менежерийн импорт'), import:t('Imported','Импортолсон'), baseline:t('Starting copy','Анхны хуулбар'), restore:t('Restored','Сэргээсэн'),
       submit:t('Submitted','Илгээсэн'), review:t('Reviewed','Хянасан'), decide:t('Decision','Шийдвэр'),
       decision:t('Decision','Шийдвэр'), finalize:t('Locked','Баталгаажсан'), save:t('Saved','Хадгалсан'),
       request:t('Requested','Хүсэлт гаргасан'), approve:t('Approved','Зөвшөөрсөн'), return:t('Returned','Буцаасан'),
@@ -51,6 +51,8 @@
       <details class="panel vh-releases">
         <summary>${t('Release notes','Шинэчлэлүүд')} <small class="muted">${release?t('First run','Анх ажиллуулсан')+' · '+stamp(release.started):''}</small></summary>
         <div class="stack">
+          ${section('2.3.0',t('Manager files and staff planning','Менежерийн файл, ажилтны төлөвлөгөө'),
+            t('Plan shifts and training. Compare a manager’s offline work with your current records before importing.','Ээлж, сургалт төлөвлөж, менежерийн файлын өөрчлөлтийг импортлохын өмнө шалгана.'))}
           ${section('2.2.0',t('Employees and version history','Ажилтан ба хувилбарын түүх'),
             t('Manage employees and leave, upload timesheets and budgets, and compare saved versions.','Ажилтан, чөлөөг удирдаж, цагийн бүртгэл болон төсөв оруулж, хувилбаруудыг харьцуулна.'))}
           ${section('2.1.0',t('Command map and surveys','Удирдлагын зураглал ба судалгаа'),

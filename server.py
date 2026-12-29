@@ -31,7 +31,7 @@ if __name__ == "__main__":
     sys.modules["server"] = sys.modules[__name__]
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms", "hr", "timesheets", "budgetimport", "versions", "roster")
+MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms", "hr", "timesheets", "budgetimport", "versions", "roster", "staffwork", "exchange")
 SHARED_MODULES = ("strategy","mindmap","workflow","hr","timesheets","budgetimport")
 PUBLIC_ACTIONS = {"respond.info":"forms","respond.submit":"forms","survey.info":"feedback","survey.submit":"feedback"}
 GUEST_PATHS = frozenset(("/survey.html","/survey.js","/feedback.css","/respond.html","/respond.js","/forms.css","/favicon.svg"))
@@ -42,6 +42,8 @@ KDF_ROUNDS = 600_000
 SESSION_SECONDS = 12 * 3600
 INVITE_SECONDS = 7 * 24 * 3600
 MAX_BODY = 5 * 1024 * 1024
+MAX_TRANSFER = 25 * 1024 * 1024
+TRANSFER_ACTIONS = frozenset(("exchange.accept", "exchange.preview", "exchange.apply"))
 MAX_RECEIPT = 3 * 1024 * 1024
 SAFE_INT = 9007199254740991
 SCHEMA = """
@@ -101,7 +103,29 @@ def database(file, write=False):
         db.close()
 
 
-def initialize(path):
+def _workspace_kind(db):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_kind'").fetchone():
+        row = db.execute("SELECT kind FROM workspace_kind WHERE id=1").fetchone()
+        if not row or row[0] not in ("ceo","manager"):
+            raise ValueError("Missing or invalid workspace marker.")
+        return row[0]
+    # Older releases were exclusively CEO workspaces.
+    return "ceo" if db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone() else None
+
+
+def is_manager(db):
+    return _workspace_kind(db) == "manager"
+
+
+def _check_workspace(db, manager):
+    mode = "manager" if manager else "ceo"
+    kind = _workspace_kind(db)
+    if kind and kind != mode:
+        raise ValueError("This data folder belongs to a different workspace. Use the matching launcher.")
+    return mode
+
+
+def initialize(path, manager=False):
     data = Path(path).expanduser().resolve()
     if data == PUBLIC or PUBLIC in data.parents:
         raise ValueError("Data directory cannot be inside public.")
@@ -109,7 +133,14 @@ def initialize(path):
     file = data / "oyudent.sqlite3"
     with contextlib.closing(sqlite3.connect(str(file))) as db:
         import versions
+        _check_workspace(db,manager)
         versions.backup_before_upgrade(db,data)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            mode = _check_workspace(db,manager)
+            db.execute("""CREATE TABLE IF NOT EXISTS workspace_kind (
+                id INTEGER PRIMARY KEY CHECK(id=1), kind TEXT NOT NULL CHECK(kind IN ('ceo','manager')))""")
+            db.execute("INSERT OR IGNORE INTO workspace_kind VALUES(1,?)",(mode,))
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
         for module in MODULES:
@@ -280,7 +311,7 @@ def account(db, session):
                          WHERE a.active=1 AND s.digest=? AND s.expires>?""",
                      (digest(session), int(time.time()))).fetchone()
     if row:
-        return {**dict(row), "admin": bool(row["admin"])}
+        return {**dict(row), "admin": bool(row["admin"]), "manager": is_manager(db)}
     return None
 
 
@@ -290,6 +321,9 @@ def has_owner(db):
 
 def sign_in(db, body, local):
     action = body["action"]
+    manager = is_manager(db)
+    if manager:
+        check(local and action in ("setup","login"), "Sign in on the manager computer.",403)
     email = email_field(body)
     password = body.get("password")
     check(isinstance(password, str) and 10 <= len(password) <= 256, "Use a password of 10 to 256 characters.")
@@ -306,7 +340,7 @@ def sign_in(db, body, local):
         if action == "setup":
             check(local, "Set up the owner on the server computer.", 403)
             check(not has_owner(db), "Owner already registered.", 409)
-            dept = "Management"
+            dept = "Manager" if manager else "Management"
         else:
             invitation = db.execute("SELECT * FROM invites WHERE digest=? AND email=? AND expires>?",
                                     (digest(field(body, "code")), email, epoch)).fetchone()
@@ -333,6 +367,9 @@ def viewer_state(db, user, local, lan):
     result = {"mode": "local", "setup": local and not has_owner(db), "user": user,
               "members": [], "requests": [], "lan": ""}
     import versions
+    result["manager"] = manager = is_manager(db)
+    if manager:
+        check(local, "Manager access is local only.",403)
     result["version"] = versions.VERSION
     if not user:
         return result
@@ -349,7 +386,21 @@ def viewer_state(db, user, local, lan):
     result["people"] = [{**dict(r), "admin": bool(r["admin"])} for r in db.execute(
         "SELECT id,name,dept,admin FROM accounts WHERE active=1 ORDER BY admin DESC,name")]
     for module in MODULES:
-        result[module] = importlib.import_module(module).state(db, user) if user["admin"] or module in SHARED_MODULES else {}
+        if manager and module not in ("hr","timesheets","budgetimport","staffwork","exchange"):
+            result[module] = {}
+        else:
+            result[module] = importlib.import_module(module).state(db, user) if user["admin"] or module in SHARED_MODULES else {}
+    if manager:
+        result["people"] = []
+        result["members"] = []
+        # A starter includes recorded expenses but no copies of existing attachments.
+        receipts = {row[0] for row in db.execute("SELECT id FROM expenses WHERE content IS NOT NULL")}
+        for request in result["requests"]:
+            for expense in request["expenses"]:
+                expense["receipt"] = expense["id"] in receipts
+        result["hr"]["records"] = [r for r in result["hr"]["records"] if r["person"]!=user["id"]]
+        import exchange
+        exchange.decorate(db,result)
     return result
 
 
@@ -359,6 +410,11 @@ def require_owner(user):
 
 def operate(db, user, body):
     action = field(body, "action")
+    if is_manager(db):
+        check(user,"Please sign in.",401)
+        require_owner(user)
+        import exchange
+        exchange.guard(db,user,body)
     if action in PUBLIC_ACTIONS:
         return importlib.import_module(PUBLIC_ACTIONS[action]).operate(db, None, body)
     check(user, "Please sign in.", 401)
@@ -370,7 +426,7 @@ def operate(db, user, body):
             require_owner(user)
         result = importlib.import_module(module).operate(db, user, body)
         identifier = str(result.get("id") or body.get("id") or "")
-        if action not in ("versions.list","versions.detail","timesheets.history","timesheets.preview","budgetimport.preview","roster.preview"):
+        if action not in ("exchange.preview","versions.list","versions.detail","timesheets.history","timesheets.preview","budgetimport.preview","roster.preview"):
             audit(db, user, action, identifier if re.fullmatch("[0-9a-f-]{36}", identifier) else "")
         return result
     if action == "invite":
@@ -506,6 +562,8 @@ class Handler(BaseHTTPRequestHandler):
             lan_names.add(authority(self.server.dns, port, tls))
         check(len(self.headers.get_all("Host", [])) == 1 and
               (self.local or (self.server.lan and host in lan_names)), "Invalid Host.", 403)
+        if getattr(self.server,"manager",False):
+            check(self.local, "Manager access is local only.",403)
         self.guest = bool(getattr(self.server,"surveys_only",False) and not self.local)
         if self.guest:
             check(ip.is_loopback or any(ip in net for net in PRIVATE_NETS),"Private Wi-Fi only.",403)
@@ -568,26 +626,39 @@ class Handler(BaseHTTPRequestHandler):
                      ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2"}
             rel = unquote(url.path[1:]) or "index.html"
             check(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", rel) and ".." not in rel, "Not found.", 404)
+            if getattr(self.server,"manager",False) and rel.endswith(".html"):
+                check(rel=="index.html","Use the manager workspace.",403)
             f = (PUBLIC / rel).resolve()
             check(PUBLIC in f.parents and f.suffix in types and (f.suffix != ".html" or rel in ("index.html", "survey.html", "budget.html", "respond.html", "guest.html"))
                   and f.is_file(), "Not found.", 404)
             self.reply(200, f.read_bytes(), types[f.suffix])
 
     def post(self, url):
-        check(url.path == "/api/action", "Not found.", 404)
+        transfer = url.path == "/api/transfer"
+        check(transfer or url.path == "/api/action", "Not found.", 404)
+        if transfer:
+            with database(self.server.db_file) as db:
+                user = account(db,self.session)
+                check(user, "Please sign in.",401)
+                require_owner(user)
         check(self.headers.get_content_type() == "application/json", "Expected JSON.", 415)
         check("Transfer-Encoding" not in self.headers and len(self.headers.get_all("Content-Length", [])) == 1,
               "Content length required.", 411)
         size = int(self.headers["Content-Length"])
-        check(0 < size <= MAX_BODY, "Upload is too large or empty.", 413)
+        check(0 < size <= (MAX_TRANSFER if transfer else MAX_BODY), "Upload is too large or empty.", 413)
         raw = self.rfile.read(size)
         check(len(raw) == size, "Incomplete request.")
         body = obj(json.loads(raw.decode("utf-8")))
         action = body["action"] = field(body, "action")
+        if transfer:
+            check(action in TRANSFER_ACTIONS,"Unrecognized transfer action.",400)
+        else:
+            check(action not in TRANSFER_ACTIONS,"Use the transfer endpoint.",400)
         if getattr(self,"guest",False):
             check(action in PUBLIC_ACTIONS,"Only survey responses are available.",403)
         if action in ("ollama.models","ollama.ask"):
             with database(self.server.db_file) as db:
+                check(not is_manager(db),"Local AI is only available in the CEO workspace.",403)
                 user = account(db,self.session)
                 check(user,"Please sign in.",401)
                 require_owner(user)
@@ -616,6 +687,9 @@ class Handler(BaseHTTPRequestHandler):
                 cookie = ""
             else:
                 response.update(operate(db, account(db, self.session), body))
+                if is_manager(db):
+                    import exchange
+                    exchange.check_capacity(db,action)
         if auth:
             self.server.limits.success(email_field(body))
         self.reply(200, response, cookie=cookie)
@@ -678,13 +752,20 @@ def main():
     network = parser.add_mutually_exclusive_group()
     network.add_argument("--survey-lan",action="store_true",help="Keep CEO on localhost and serve only public surveys over private Wi-Fi.")
     network.add_argument("--lan", action="store_true", help="Allow connections from the local network.")
-    parser.add_argument("--port", default=8732, type=int)
-    parser.add_argument("--data-dir", default="~/.oyudent-budget", help="Private SQLite data directory.")
+    network.add_argument("--manager",action="store_true",help="Run the separate offline manager workspace on this computer.")
+    parser.add_argument("--port", type=int)
+    parser.add_argument("--data-dir", help="Private SQLite data directory.")
     parser.add_argument("--open", action="store_true", help="Open the local page in the default browser.")
     parser.add_argument("--host-name", help="Additional DNS name to accept in LAN mode (omit port).")
     parser.add_argument("--cert", help="TLS certificate chain in PEM format.")
     parser.add_argument("--key", help="TLS private key in PEM format.")
     args = parser.parse_args()
+    if args.manager and args.demo:
+        parser.error("The demo and manager workspaces are separate.")
+    if args.port is None:
+        args.port = 8734 if args.manager else 8732
+    if args.data_dir is None:
+        args.data_dir = "~/.oyudent-manager" if args.manager else "~/.oyudent-budget"
     args.lan = args.lan or args.survey_lan
     if bool(args.cert) != bool(args.key):
         parser.error("Use both --cert and --key together.")
@@ -698,7 +779,7 @@ def main():
     if args.demo and args.lan:
         parser.error("The temporary demo is local only.")
     scratch = tempfile.TemporaryDirectory(prefix="oyudent-ceo-demo-") if args.demo else None
-    db_file = initialize(scratch.name if scratch else args.data_dir)
+    db_file = initialize(scratch.name if scratch else args.data_dir,manager=args.manager)
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     with ThreadingHTTPServer((host, args.port), Handler) as server:
         server.db_file, server.tls = db_file, bool(args.cert)
@@ -718,13 +799,16 @@ def main():
         local = scheme + authority("127.0.0.1", args.port, server.tls) + "/"
         hosts = ([server.dns] if server.dns else []) + (local_ips() if args.lan else [])
         urls = [scheme + authority(h, args.port, server.tls) + "/" for h in hosts]
+        server.manager = args.manager
         server.surveys_only = args.survey_lan
         server.survey_urls = urls
         server.lan_url = urls[0] if urls and not args.survey_lan else ""
         import versions
-        print("Oyudent CEO",versions.VERSION)
-        print("Open on this computer for owner setup:", local)
-        if args.survey_lan:
+        print("Oyudent Manager" if args.manager else "Oyudent CEO",versions.VERSION)
+        print("Open on this computer for setup:", local)
+        if args.manager:
+            print("Manager workspace on this computer only. Load the team file from your CEO.")
+        elif args.survey_lan:
             print("Survey-only Wi-Fi mode. Manage the app via localhost. Keep this window open.")
             if not server.tls:
                 print("HTTP is unencrypted. Use a trusted Wi-Fi network and non-sensitive survey questions.")

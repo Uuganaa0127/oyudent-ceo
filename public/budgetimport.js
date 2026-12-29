@@ -11,7 +11,8 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
  const kinds={general:t('General','Ерөнхий'),course:t('Course','Сургалт'),event:t('Event','Арга хэмжээ')};
  const goals={operations:t('Operations','Үйл ажиллагаа'),cash:t('Cash','Орлого'),connections:t('Connections','Шинэ холбоо'),both:t('Cash & connections','Орлого ба холбоо')};
  const options=obj=>Object.entries(obj).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
- const teams=[...new Set(s.people.map(p=>p.dept))];
+ const manager=s.manager,scope=manager&&s.exchange?.team?.dept;
+ const teams=[...new Set([...s.people,...(s.hr?.records||[])].map(p=>p.dept))];
  const number=(k,label,min=0)=>`<label>${label}<input name="${k}" type="number" min="${min}" step="1" value="${min}" required></label>`;
  const imports=s.budgetimport.imports;
  const byId=new Map(s.requests.map(b=>[b.id,b]));
@@ -21,17 +22,20 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
   return `<button type="button" data-open="${e(item.id)}"><span><b>${e(b.plan.title)}</b><small class="muted">${e(b.plan.dept)} · ${e(b.by)} · ${date(b.created)} · ${e(item.source)}</small></span><span><b>${money(item.total)}</b><small class="muted">${e(statuses[b.status])}</small></span>${icon('chevron')}</button>`;
  }).join('');
  root.innerHTML=`<div class="bi stack">
- <header class="row"><div><p class="eyebrow">${t('Finance','Санхүү')} / MNT</p><h1>${t('Import a budget','Төсөв импортлох')}</h1></div>
+ <header class="row"><div><p class="eyebrow">${t('Finance','Санхүү')} / MNT</p><h1>${manager?t('New budget','Шинэ төсөв'):t('Import a budget','Төсөв импортлох')}</h1></div>
  <button type="button" data-open="">${icon('budget')}${t('Budget requests','Төсвийн хүсэлт')}</button></header>
  <form class="bi-main">
  <section class="stack panel">
   <div class="row"><h2>${t('Expense sheet','Зардлын файл')}</h2><button type="button" class="small ghost" data-template>${icon('download')}${t('CSV template','CSV загвар')}</button></div>
+  ${manager?`<button type="button" data-manual>${t('Enter expenses manually','Зардал гараар оруулах')}</button>
+    <div data-rows hidden class="stack"></div>
+    <button type="button" data-add hidden>${icon('plus')}${t('Add expense','Зардал нэмэх')}</button>`:''}
   <label class="bi-drop">
     <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v6h16v-6M12 15V3M6 9l6-6 6 6"/></svg>
     <b data-name>${t('Choose file or drop it here','Файл сонгох эсвэл энд чирэх')}</b><small class="muted">Excel .xlsx · CSV · TSV · 2 MB</small>
     <input type="file" accept=".xlsx,.csv,.tsv" aria-label="${t('Select expense sheet','Зардлын файл сонгох')}">
   </label>
-  <p class="muted">${t('One sheet per request. Replace the sample rows with up to 60 expenses.','Нэг хүсэлтэд нэг файл оруулна. Жишээ мөрүүдийг 60 хүртэлх зардлаар солино.')}</p>
+  <p data-help class="muted">${t('One sheet per request. Replace the sample rows with up to 60 expenses.','Нэг хүсэлтэд нэг файл оруулна. Жишээ мөрүүдийг 60 хүртэлх зардлаар солино.')}</p>
   <div class="bi-guide"><strong>${t('How costs add up','Зардлын тооцоо')}</strong>
   <p>${t('Quantity × factor × unit price × exchange rate','Тоо хэмжээ × үржүүлэгч × нэгж үнэ × ханш')}</p>
   <small class="muted">${t('For 2 staff working 8 hours at ₮25,000 per hour, enter 2 × 8 × 25000. Total ₮400,000.','2 ажилтан тус бүр 8 цаг, цагийн ₮25,000 үнэлгээтэй бол 2 × 8 × 25000 гэж оруулна. Нийт ₮400,000.')}</small></div>
@@ -45,7 +49,7 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
   <h2>${t('Request details','Хүсэлтийн мэдээлэл')}</h2>
   <div class="grid2">
    <label>${t('Title','Гарчиг')}<input name="title" maxlength="240" required></label>
-   <label>${t('Department','Хэлтэс')}<input name="dept" list="bi-depts" maxlength="240" required value="${e(s.user.dept)}" ${s.user.admin?'':'readonly'}></label>
+   <label>${t('Department','Хэлтэс')}<input name="dept" list="bi-depts" maxlength="240" required value="${e(manager?scope||'':s.user.dept)}" ${scope||!s.user.admin?'readonly':''}></label>
    <datalist id="bi-depts">${teams.map(v=>`<option value="${e(v)}"></option>`).join('')}</datalist>
    <label>${t('Type','Төрөл')}<select name="kind">${options(kinds)}</select></label>
    <label>${t('Planned date','Огноо')}<input type="date" name="date" value="${today}" required></label>
@@ -63,7 +67,7 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
    <label class="bi-check"><input type="checkbox" name="overseas">${t('Overseas','Гадаадад')}</label>
   </fieldset>
   <div role="alert" class="bi-error bad" hidden></div>
-  <div class="row"><small class="muted">${t('Preview before sending to the CEO.','Захиралд илгээхээс өмнө шалгана уу.')}</small><button class="primary" type="submit">${t('Preview budget','Төсөв шалгах')}${icon('arrow')}</button></div>
+  <div class="row"><small class="muted">${manager?t('Review and save a local request for export.','Хүсэлтээ шалгаж, экспортлохоор хадгална.'):t('Preview before sending to the CEO.','Захиралд илгээхээс өмнө шалгана уу.')}</small><button class="primary" type="submit">${t('Preview budget','Төсөв шалгах')}${icon('arrow')}</button></div>
  </section>
  </form>
  <section class="panel stack bi-review" hidden tabindex="-1"></section>
@@ -86,6 +90,43 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
    if(files.length===1)choose(files[0]);
    else{choose(null);warning(t('Choose one file.','Нэг файл сонгоно уу.'))}
  };
+ let manual=false;
+ const rows=$('[data-rows]'), add=$('[data-add]'), toggle=$('[data-manual]');
+ if(manager){
+   const original=toggle.textContent;
+   const update=()=>{
+     reset();
+     add.disabled=rows.children.length>=60;
+     rows.querySelectorAll('button').forEach(b=>b.disabled=rows.children.length===1);
+   };
+   add.onclick=()=>{
+     const line=document.createElement('div');
+     line.className='mgr-entry';
+     line.innerHTML=`<label>${t('Category','Ангилал')}<select>${options(labels)}</select></label>
+       <label>${t('Expense name','Зардлын нэр')}<input required maxlength="240"></label>
+       <div class="grid2">
+       <label>${t('Quantity','Тоо')}<input required type="number" min="0.01" step="0.01" value="1"></label>
+       <label>${t('Factor','Үржүүлэгч')}<input required type="number" min="0.01" step="0.01" value="1"></label></div>
+       <label>${t('Unit price · MNT','Нэгж үнэ · ₮')}<input required type="number" min="0" step="0.01"></label>
+       <button class="ghost small" type="button">${t('Remove expense','Зардал устгах')}</button>`;
+     line.querySelector('button').onclick=()=>{line.remove();update()};
+     rows.append(line);update();
+   };
+   toggle.onclick=()=>{
+     reset();manual=!manual;
+     toggle.textContent=manual?t('Use a spreadsheet','Файл оруулах'):original;
+     add.hidden=rows.hidden=!manual;
+     drop.hidden=$('[data-help]').hidden=$('[data-template]').hidden=manual;
+     if(manual&&!rows.children.length)add.click();
+     rows.querySelectorAll('select,input').forEach(v=>v.disabled=!manual);
+   };
+ }
+ function manualSheet(){
+   const data=[['category','name','qty','factor','price']];
+   for(const line of rows.children)data.push([...line.querySelectorAll('select,input')].map(v=>v.value));
+   const content=data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n');
+   return new File([content],'manual.csv',{type:'text/csv'});
+ }
  function constraints(){
    const course=f.kind.value!=='general', contacts=['connections','both'].includes(f.goal.value);
    form.querySelector('fieldset').hidden=!course;
@@ -107,7 +148,8 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
  root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>go('budget',b.dataset.open));
  form.onsubmit=async ev=>{
    ev.preventDefault();reset();
-   if(!file){warning(t('Choose a spreadsheet first.','Эхлээд файл сонгоно уу.'));input.focus();return}
+   const chosen=manual?manualSheet():file;
+   if(!chosen){warning(t('Choose a spreadsheet first.','Эхлээд файл сонгоно уу.'));input.focus();return}
    const plan=Object.fromEntries(new FormData(form));
    plan.overseas=!!plan.overseas;
    for(const key of ['days','paid','free','fee','targets'])plan[key]=Number(plan[key]||(key==='days'?1:0));
@@ -115,7 +157,7 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
    const current=rev;
    preview.disabled=true;
    try{
-     const payload={plan,file:await CEO.sheetFile(file)};
+     const payload={plan,file:await CEO.sheetFile(chosen)};
      if(current!==rev||!form.isConnected)return;
      const result=await api({action:'budgetimport.preview',...payload});
      if(current!==rev||!form.isConnected)return;
@@ -139,8 +181,8 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
     ${repeated.length?`<p class="bi-error" role="status">${t('These rows are identical. Both amounts count toward the total. Check before sending.','Дараах мөрүүд ижил байна. Бүгд нийлбэрт орсон тул илгээхээсээ өмнө шалгана уу.')} ${repeated.join(', ')}</p>`:''}
     <div class="tablewrap"><table><thead><tr><th>#</th><th>${t('Expense','Зардал')}</th><th>${t('Qty × factor','Тоо × үржүүлэгч')}</th><th>${t('Price','Үнэ')}</th><th>${t('FX','Ханш')}</th><th>MNT</th></tr></thead>
     <tbody>${lines.map(l=>`<tr><td>${l.number}</td><td><b>${e(l.name)}</b><br><small class="muted">${labels[l.category]}</small></td><td>${num(l.qty)} × ${num(l.factor)}</td><td>${num(l.price)} ${e(l.currency)}</td><td>${num(l.fx)}</td><td><b>${money(l.total)}</b></td></tr>`).join('')}</tbody></table></div>
-    <div class="row"><p class="muted">${duplicate?t('Already imported. Open the existing request.','Өмнө нь импортолсон байна. Өмнөх хүсэлтээ нээнэ үү.'):t('This creates one pending request for CEO approval.','Захирлын зөвшөөрөл хүлээсэн нэг хүсэлт үүснэ.')}</p>
-    <button class="primary" data-send>${duplicate?t('Open request','Хүсэлт нээх'):t('Submit for approval','Батлуулахаар илгээх')}${icon('arrow')}</button></div>`;
+    <div class="row"><p class="muted">${duplicate?t('Already imported. Open the existing request.','Өмнө нь импортолсон байна. Өмнөх хүсэлтээ нээнэ үү.'):manager?t('Export your changes for the CEO to review.','Өөрчлөлтүүдээ экспортолж захиралд хянуулна уу.'):t('This creates one pending request for CEO approval.','Захирлын зөвшөөрөл хүлээсэн нэг хүсэлт үүснэ.')}</p>
+    <button class="primary" data-send>${duplicate?t('Open request','Хүсэлт нээх'):manager?t('Save for export','Экспортлохоор хадгалах'):t('Submit for approval','Батлуулахаар илгээх')}${icon('arrow')}</button></div>`;
    review.hidden=false;
    review.focus({preventScroll:true});review.scrollIntoView({block:'start'});
    review.querySelector('[data-edit]').onclick=()=>{reset();f.title.focus()};
@@ -153,7 +195,7 @@ CEO.pages.budgetimport=({s,root,t,esc:e,api,go,csv,money,icon,today,num,date,toa
      try{
        const r=await api({action:'budgetimport.submit',review:data.review,...payload});
        if(!form.isConnected)return;
-       toast(r.duplicate?t('Already imported.','Өмнө импортолсон байна.'):t('Submitted for approval.','Батлуулахаар илгээлээ.'));
+       toast(r.duplicate?t('Already imported.','Өмнө импортолсон байна.'):manager?t('Saved locally. Export to share with your CEO.','Хадгаллаа. Экспортолж захиралд өгнө үү.'):t('Submitted for approval.','Батлуулахаар илгээлээ.'));
        go('budget',r.id);
      }catch(err){toast(err.message);send.disabled=false}
      finally{form.inert=false;review.querySelector('[data-edit]').disabled=false}

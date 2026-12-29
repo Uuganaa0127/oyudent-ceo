@@ -3,11 +3,11 @@ import json
 
 import server as srv
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 TABLES = {
     "employee":"employee", "leave":"employee_leave", "hours":"timesheet",
     "payroll":"payroll_entries", "budget":"budgets", "project":"workflow_items",
-    "goal":"strategy_goals"
+    "goal":"strategy_goals", "staffwork":"staffwork"
 }
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS changes (

@@ -22,6 +22,9 @@ window.CEO={pages:{}};
    return day.toLocaleDateString('en-GB',{day:'numeric',month:full?'long':'short',year:'numeric',timeZone:'Asia/Ulaanbaatar'});
  };
  const paths={
+ exchange:'M3 7h17l-5-5M21 17H4l5 5',
+ staffwork:'M4 5h16v16H4zM9 3v4m6-4v4M4 10h16M9 15l2 2 4-4',
+
  hr:'M6 4H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 2h6v4H9zM11 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 17c0-4 8-4 8 0m2-6h4m-4 4h3',
  timesheets:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2',
  budgetimport:'M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M12 16V3M6 9l6-6 6 6',
@@ -58,7 +61,7 @@ window.CEO={pages:{}};
  course:'M2 9l10-5 10 5-10 5z M6 11v6l6 3 6-3v-6 M22 9v7',check:'M4 12l5 5 11-11',
  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3'};
  const icon=key=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[key]||paths.chevron)+'"/></svg>';
- const logo=()=>'<div class="brand"><svg viewBox="0 0 38 38" width="36" height="36" fill="none"><rect width="38" height="38" rx="11" fill="#98ebc6"/><path d="M10 25v-6m9 6V10m9 15V15" stroke="#143d40" stroke-width="5" stroke-linecap="round"/></svg>Oyudent <span>CEO</span></div>';
+ const logo=()=>'<div class="brand"><svg viewBox="0 0 38 38" width="36" height="36" fill="none"><rect width="38" height="38" rx="11" fill="#98ebc6"/><path d="M10 25v-6m9 6V10m9 15V15" stroke="#143d40" stroke-width="5" stroke-linecap="round"/></svg>Oyudent <span>'+(s?.manager?t('Manager','Менежер'):'CEO')+'</span></div>';
  function save(filename,contents,type){
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([contents],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
@@ -79,7 +82,8 @@ window.CEO={pages:{}};
    dialog.querySelector('button').onclick=close;dialog.showModal();return dialog.querySelector('.dialogbody');
  }
  async function api(body){
-   const r=await fetch(body?'/api/action':'/api/state',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+   const url=body?(['exchange.accept','exchange.preview','exchange.apply'].includes(body.action)?'/api/transfer':'/api/action'):'/api/state';
+   const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
    const data=await r.json();
    if(!r.ok||data.error){
      if(r.status===401&&s?.user){close();s=null;refresh()}
@@ -101,22 +105,24 @@ window.CEO={pages:{}};
    $('#lang').onclick=()=>{mn=!mn;try{localStorage.setItem('oyudent-lang',mn?'mn':'en')}catch{}render()};
  }
  function login(){
+   const manager=s.manager;
+   document.title=manager?t('Oyudent Manager','Oyudent Менежер'):'Oyudent CEO';
    const mode=s.setup?'setup':authMode==='join'?'join':'login',join=mode==='join',setup=s.setup;
-   app.innerHTML=`<div class="signin"><aside>${logo()}<div><div class="eyebrow">OYUDENT &nbsp; / &nbsp; ${t('LEADERSHIP','УДИРДЛАГА')}</div>
-   <h1>${t('From company goals to weekly decisions.','Байгууллагын зорилгоос долоо хоногийн шийдвэр хүртэл.')}</h1>
-   <p>${t('Plan courses, review team forecasts and see where your budget goes.','Сургалтаа төлөвлөж, багийн төлөв болон төсвийн зарцуулалтаа хянаарай.')}</p></div>
+   app.innerHTML=`<div class="signin"><aside>${logo()}<div><div class="eyebrow">OYUDENT &nbsp; / &nbsp; ${manager?t('MANAGER','МЕНЕЖЕР'):t('LEADERSHIP','УДИРДЛАГА')}</div>
+   <h1>${manager?t('Prepare your team’s records offline.','Багийн бүртгэлээ дотоодод бэлтгэнэ үү.'):t('From company goals to weekly decisions.','Байгууллагын зорилгоос долоо хоногийн шийдвэр хүртэл.')}</h1>
+   <p>${manager?t('Load the file from your CEO. Update team records here, then export your work for review.','Захирлаас авсан файлаа нээнэ. Бүртгэлээ шинэчилж, хянуулахаар файл үүсгэнэ.'):t('Plan courses, review team forecasts and see where your budget goes.','Сургалтаа төлөвлөж, багийн төлөв болон төсвийн зарцуулалтаа хянаарай.')}</p></div>
    <div class="art"><svg viewBox="0 0 500 150" fill="none"><path d="M0 125Q50 80 100 100T200 80T300 70T400 50T500 20V155H0" fill="#5ae1b321" stroke="#74d8bb" stroke-width="3"/><path d="M0 145Q50 120 100 128T200 118T300 98T400 88T500 48V155H0" fill="#76ccff28" stroke="#91bce5" stroke-width="3"/></svg></div></aside>
-   <section><form class="stack"><div class="row"><div class="eyebrow">OYUDENT CEO</div>${lang()}</div><h1>${setup?t('Create your workspace','Ажлын орчин үүсгэх'):join?t('Join a department','Хэлтэст нэгдэх'):t('Welcome back','Тавтай морил')}</h1>
-   ${setup?'<p>'+t('Set up the private CEO account on this computer.','Энэ компьютер дээр удирдлагын бүртгэл үүсгэнэ үү.')+'</p>':''}
+   <section><form class="stack"><div class="row"><div class="eyebrow">OYUDENT ${manager?t('MANAGER','МЕНЕЖЕР'):'CEO'}</div>${lang()}</div><h1>${setup?t('Create your workspace','Ажлын орчин үүсгэх'):join?t('Join a department','Хэлтэст нэгдэх'):t('Welcome back','Тавтай морил')}</h1>
+   ${manager?'<p>'+t('Use a separate manager login on this computer. Your CEO’s database stays on their computer.','Энэ компьютер дээр менежерийн тусдаа эрх ашиглана. Захирлын мэдээллийн сан тусдаа байна.')+'</p>':setup?'<p>'+t('Set up the private CEO account on this computer.','Энэ компьютер дээр удирдлагын бүртгэл үүсгэнэ үү.')+'</p>':''}
    ${mode!=='login'?'<label>'+t('Full name','Нэр')+'<input name="name" required autocomplete="name" maxlength="240"></label>':''}
    <label>${t('Email','Цахим шуудан')}<input type="email" name="email" required autocomplete="username"></label>
    ${join?'<label>'+t('Invitation code','Урилгын код')+'<input name="code" required></label>':''}
    <label>${t('Password','Нууц үг')}<input name="password" type="password" autocomplete="${mode==='login'?'current':'new'}-password" required minlength="10" maxlength="256" placeholder="${t('At least 10 characters','10-аас доошгүй тэмдэгт')}"></label>
-   <button class="primary">${setup?t('Create CEO account','Бүртгэл үүсгэх'):join?t('Join team','Нэгдэх'):t('Sign in','Нэвтрэх')}${icon('arrow')}</button>
-   ${setup?'':'<button class="ghost" type="button" id="mode">'+(join?t('Back to sign in','Нэвтрэх'):t('Use an invitation code','Урилгын код ашиглах'))+'</button>'}
+   <button class="primary">${manager&&setup?t('Create manager account','Менежерийн эрх үүсгэх'):setup?t('Create CEO account','Бүртгэл үүсгэх'):join?t('Join team','Нэгдэх'):t('Sign in','Нэвтрэх')}${icon('arrow')}</button>
+   ${setup||manager?'':'<button class="ghost" type="button" id="mode">'+(join?t('Back to sign in','Нэвтрэх'):t('Use an invitation code','Урилгын код ашиглах'))+'</button>'}
    </form></section></div>`;
    bindLang();
-   if(!setup)$('#mode').onclick=()=>{authMode=join?'login':'join';login()};
+   if(!setup&&!manager)$('#mode').onclick=()=>{authMode=join?'login':'join';login()};
    $('form').onsubmit=async ev=>{
      ev.preventDefault();const button=ev.target.querySelector('.primary');button.disabled=true;
      try{authMode='';await act({action:mode,...Object.fromEntries(new FormData(ev.target))})}catch{}finally{button.disabled=false}
@@ -125,35 +131,43 @@ window.CEO={pages:{}};
  function render(){
    document.documentElement.lang=mn?'mn':'en';
    if(!s?.user)return login();
-   const admin=s.user.admin;
-   const groups=[
+   const admin=s.user.admin,manager=s.manager;
+   const exchange=['exchange',t('Manager files','Менежерийн файл'),true];
+   const planner=['staffwork',t('Staff planner','Ажлын төлөвлөгөө'),true];
+   const groups=manager?[
+     [t('Local workspace','Дотоод ажлын орчин'),[exchange]],
+     ...(s.exchange?.team?[
+       [t('Team','Баг'),[['hr',t('Employees','Ажилтны бүртгэл')],planner,['timesheets',t('Timesheets','Цагийн бүртгэл')]]],
+       [t('Budget','Төсөв'),[['budget',t('Budgets & spending','Төсөв, зарцуулалт')],['budgetimport',t('New budget','Шинэ төсөв')]]]
+     ]:[])
+   ]:[
     [t('Workspace','Ажлын орчин'),[['map',t('Command map','Удирдлагын зураглал')],['overview',t('Overview','Тойм')],['strategy',t('Strategy & goals','Стратеги, зорилго')],['weekly',t('Weekly forecasts','7 хоногийн төлөв')],['reviews',t('Decisions & reviews','Шийдвэр, үнэлгээ'),true]]],
     [t('Execution','Гүйцэтгэл'),[['proposals',t('Proposals','Төслийн санал')],['projects',t('Projects','Төслүүд')],['meetings',t('Meetings','Хурал')],['agreements',t('Agreements','Гэрээ')]]],
     [t('Finance','Санхүү'),[['budget',t('Budget requests','Төсвийн хүсэлт')],['budgetimport',t('Upload budget','Төсөв оруулах')],['spend',t('Spending & results','Зарцуулалт, үр дүн')],['course',t('Courses & events','Сургалт, арга хэмжээ')],['payroll',t('Payroll','Цалин'),true]]],
-    [t('Organization','Байгууллага'),[['hr',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил')],['timesheets',t('Timesheets','Цагийн бүртгэл')],['people',t('People & org chart','Ажилтнууд, бүтэц')],['teams',t('Departments','Хэлтсүүд'),true],['forms',t('Survey studio','Судалгаа үүсгэх'),true],['feedback',t('Customer feedback','Хэрэглэгчийн санал'),true],['ai',t('Local AI','Дотоод AI'),true],['versions',t('Version history','Хувилбарын түүх'),true]]]
+    [t('Organization','Байгууллага'),[exchange,['hr',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил')],planner,['timesheets',t('Timesheets','Цагийн бүртгэл')],['people',t('People & org chart','Ажилтнууд, бүтэц')],['teams',t('Departments','Хэлтсүүд'),true],['forms',t('Survey studio','Судалгаа үүсгэх'),true],['feedback',t('Customer feedback','Хэрэглэгчийн санал'),true],['ai',t('Local AI','Дотоод AI'),true],['versions',t('Version history','Хувилбарын түүх'),true]]]
    ];
    const items=groups.flatMap(g=>g[1]).filter(m=>!m[2]||admin);
-   if(!items.some(x=>x[0]===route))route='map';
+   if(!items.some(x=>x[0]===route))route=manager?'exchange':'map';
    const name=items.find(x=>x[0]===route)[1],pending=s.requests.filter(b=>b.status==='pending').length;
-   const frame=['budget','spend','teams'].includes(route);
+   const frame=!manager&&['budget','spend','teams'].includes(route);
    const countProposals=(s.workflow?.proposals||[]).filter(p=>admin&&p.status==='ceo'||p.status==='department'&&p.reviewer===s.user.id).length;
    const username=esc(s.user.name),initials=esc(s.user.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());
-   const hourQueue=s.timesheets.sheets.filter(r=>r.status===(admin?'submitted':'returned')).length;
-   const requests=admin?s.hr.leave.filter(r=>r.status==='pending').length:0;
-   document.title=name+' · Oyudent CEO '+s.version;
+   const hourQueue=s.timesheets.sheets.filter(r=>r.status===(admin&&!manager?'submitted':'returned')).length;
+   const requests=admin&&!manager?s.hr.leave.filter(r=>r.status==='pending').length:0;
+   document.title=name+' · Oyudent '+(manager?t('Manager','Менежер'):'CEO')+' '+s.version;
    const railScroll=$('.rail nav')?.scrollTop||0;
    app.innerHTML=`<div class="layout"><button id="shade" aria-label="Close menu"></button><aside class="rail">
-    ${logo()}<div class="hr-version">v${esc(s.version)} · ${s.demo?'DEMO':s.surveyOnly?'SURVEY LAN':s.lan?'OFFICE LAN':'OYUDENT'}</div><nav>${groups.map(([title,links])=>`<div class="sectionlabel">${title}</div>`+links.filter(item=>!item[2]||admin).map(([key,label])=>
+    ${logo()}<div class="hr-version">v${esc(s.version)} · ${manager?t('LOCAL ONLY','ДОТООД') :s.demo?'DEMO':s.surveyOnly?'SURVEY LAN':s.lan?'OFFICE LAN':'OYUDENT'}</div><nav>${groups.map(([title,links])=>`<div class="sectionlabel">${title}</div>`+links.filter(item=>!item[2]||admin).map(([key,label])=>
       `<button class="navitem ${key===route?'active':''}" data-route="${key}" ${key===route?'aria-current="page"':''}>${icon(key)}${label}${key==='timesheets'&&hourQueue?'<b>'+hourQueue+'</b>':key==='hr'&&requests?'<b>'+requests+'</b>':key==='budget'&&pending?'<b>'+pending+'</b>':key==='proposals'&&countProposals?'<b>'+countProposals+'</b>':''}</button>`).join('')).join('')}</nav>
-    <footer><span class="avatar">${initials}</span><div><b>${username}</b><small>${admin?t('Chief executive','Гүйцэтгэх захирал'):esc(s.user.dept)}</small></div>
+    <footer><span class="avatar">${initials}</span><div><b>${username}</b><small>${manager?t('Manager','Менежер'):admin?t('Chief executive','Гүйцэтгэх захирал'):esc(s.user.dept)}</small></div>
     ${s.demo?'':'<button id="logout" title="'+t('Sign out','Гарах')+'" class="ghost small">'+icon('logout')+'</button>'}</footer></aside>
     <div class="work"><header class="topbar"><div class="actions"><button class="ghost small" id="mobile" aria-label="Menu">${icon('menu')}</button>
-    <b>${name}</b>${s.demo?'<span class="demotag">'+t('Demo','Туршилт')+'</span>':''}</div>
+    <b>${name}</b>${manager?'<span class="demotag">'+t('Manager','Менежер')+'</span>':s.demo?'<span class="demotag">'+t('Demo','Туршилт')+'</span>':''}</div>
     <div class="actions"><button class="small" id="finder" aria-label="${t('Search','Хайх')}" title="Ctrl / ⌘ + K">${icon('search')}<span>${t('Find','Хайх')}</span><kbd>⌘ K</kbd></button><span class="day">${icon('calendar')}${date(today(),true)}</span><button class="small ghost" title="${t('Refresh','Шинэчлэх')}" id="refresh">${icon('refresh')}</button><button class="small ghost" id="theme" title="${t('Switch theme','Өнгө солих')}">${icon(night?'sun':'moon')}</button>${lang()}</div></header>
     <main id="content" class="${frame?'frame':route==='map'?'space mapspace':'space'}"></main></div></div>`;
    bindLang();
    $('.rail nav').scrollTop=railScroll;
-   $('#finder').onclick=()=>CEO.search({s,go,t,icon,esc,items,modal,close,money,today:today()});
+   if(manager)$('#finder').remove();else $('#finder').onclick=()=>CEO.search({s,go,t,icon,esc,items,modal,close,money,today:today()});
    $('#theme').onclick=()=>{
      night=!night;document.documentElement.classList.toggle('night',night);
      $('#theme').innerHTML=icon(night?'sun':'moon');
@@ -172,7 +186,16 @@ window.CEO={pages:{}};
      const iframe=document.createElement('iframe');iframe.src='budget.html?'+query;iframe.title=name;root.append(iframe);navID='';return;
    }
    const id=navID;navID='';
-   CEO.pages[route]({s,id,root,t,esc,money,num,date,today:today(),act,api,modal,close,toast,go,icon,csv,save,refresh});
+   const context={s,id,root,t,esc,money,num,date,today:today(),act,api,modal,close,toast,go,icon,csv,save,refresh};
+   if(manager&&route!=='exchange'){
+     const hint=document.createElement('div');
+     hint.className='manager-guide';
+     hint.innerHTML='<span><b>'+esc(s.exchange.team.dept||t('All departments','Бүх хэлтэс'))+'</b> · '+t('Changes stay on this computer until you export a file.','Экспорт хийх хүртэл өөрчлөлт зөвхөн энэ компьютерт хадгалагдана.')+'</span><button class="small">'+icon('exchange')+t('Manager files','Менежерийн файл')+'</button>';
+     root.before(hint);
+     hint.querySelector('button').onclick=()=>go('exchange');
+   }
+   if(manager&&route==='budget')CEO.pages.managerbudget(context);
+   else CEO.pages[route](context);
  }
  async function refresh(){
    const n=++seq;

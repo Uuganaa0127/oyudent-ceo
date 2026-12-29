@@ -119,7 +119,7 @@ def _save(db, user, sheet):
     return dict(id=sheet['id'], rev=sheet['rev'])
 
 
-def operate(db, user, body):
+def operate(db, user, body, *, new_id=None):
     srv.check(user, 'Sign in first.', 401)
     action = body['action']
     if action in ('timesheets.submit','timesheets.preview'):
@@ -142,7 +142,7 @@ def operate(db, user, body):
         data = _rows(db, employee, period, _import(body) if imported else body.get('rows'), imported)
         if action == 'timesheets.preview':
             return data
-        return _save(db, user, dict(**data, id=old['id'] if old else str(uuid.uuid4()), rev=rev,
+        return _save(db, user, dict(**data, id=old['id'] if old else (new_id or str(uuid.uuid4())), rev=rev,
                                     status='submitted', reason='', person=person, period=period,
                                     name=employee['name'], dept=employee['dept']))
     srv.check(action in ('timesheets.history','timesheets.approve','timesheets.return'), 'Unknown timesheet action.')

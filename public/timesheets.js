@@ -3,7 +3,7 @@
 'use strict';
 CEO.pages.timesheets=ctx=>{
  const {s,id,t,root,api,refresh,modal,close,toast,go,csv,esc:e,date,icon,today,num}=ctx;
- const admin=s.user.admin, sheets=s.timesheets.sheets, current=today.slice(0,7);
+ const manager=s.manager,admin=s.user.admin, sheets=s.timesheets.sheets, current=today.slice(0,7);
  const people=admin?[...s.people,...s.hr.records.filter(r=>r.active&&!r.account).map(r=>({id:r.person,name:r.name,dept:r.dept}))]:[s.user];
  const person=key=>people.find(p=>p.id===key);
  const regular=t('Regular hours','Үндсэн цаг'), extra=t('Overtime','Илүү цаг'), day=t('Date','Огноо');
@@ -27,7 +27,7 @@ CEO.pages.timesheets=ctx=>{
  function list(){
   root.innerHTML=`<div class="stack">
    <div class="row intro"><div><h1>${t('Timesheets','Цагийн бүртгэл')}</h1>
-   <p class="muted">${admin?t('Review monthly hours before preparing payroll.','Цалин бодохоос өмнө сарын цагийг шалгана уу.'):t('Submit a single timesheet for each month.','Сар бүр нэг удаа цагийн бүртгэл илгээнэ.')}</p></div>
+   <p class="muted">${manager?t('Prepare hours for CEO review. Export the manager file when finished.','Цагаа бүртгээд захиралд хянуулахаар файл үүсгэнэ үү.'):admin?t('Review monthly hours before preparing payroll.','Цалин бодохоос өмнө сарын цагийг шалгана уу.'):t('Submit a single timesheet for each month.','Сар бүр нэг удаа цагийн бүртгэл илгээнэ.')}</p></div>
    <button class="primary" data-new>${icon('plus')}${t('New timesheet','Шинэ бүртгэл')}</button></div>
    <div class="grid4 metrics" data-stats></div>
    <section class="panel stack"><div class="ts-tools"><h2>${t('Monthly register','Сарын бүртгэл')}</h2>
@@ -37,7 +37,8 @@ CEO.pages.timesheets=ctx=>{
    <div data-register></div><div class="row"><small class="muted" data-count></small><button class="small" data-export>${icon('download')}${t('Export register CSV','Жагсаалт CSV татах')}</button></div>
    </section></div>`;
   const q=x=>root.querySelector(x);
-  q('[data-new]').onclick=()=>edit();
+  q('[data-new]').onclick=()=>people.length?edit():go('hr');
+  if(!people.length)q('[data-new]').textContent=t('Add an employee first','Эхлээд ажилтан нэмнэ үү');
   const filter=()=>{
    const search=q('input').value.trim().toLocaleLowerCase(), period=q('[data-period]').value, state=q('[data-state]').value;
    const rows=sheets.filter(r=>(!state||r.status===state)&&(!period||r.period===period)&&(r.name+' '+r.dept).toLocaleLowerCase().includes(search));
@@ -62,9 +63,9 @@ CEO.pages.timesheets=ctx=>{
     <div class="stack" data-version></div></div>`);
   const picker=box.querySelector('select'), detail=box.querySelector('[data-version]');
   picker.onchange=()=>{
-   const r=versions[+picker.value], latest=r===versions[0], review=admin&&latest&&r.status==='submitted';
+   const r=versions[+picker.value], latest=r===versions[0], review=admin&&!manager&&latest&&r.status==='submitted';
    const payslip=s.payroll?.entries?.find(p=>p.person===r.person&&p.period===r.period);
-   const pay=latest&&admin&&r.status==='approved'&&person(r.person);
+   const pay=latest&&admin&&!manager&&r.status==='approved'&&person(r.person);
    detail.innerHTML=`<div class="row"><div class="actions">${chip(r)}<small>${e(r.actor)} · ${new Date(r.updated).toLocaleString(t('en-GB','mn-MN'),{timeZone:'Asia/Ulaanbaatar'})}</small></div>
     <button class="small" data-csv>${icon('download')}CSV</button></div>
     ${r.reason?'<div class="privacy ts-note">'+e(r.reason)+'</div>':''}${summary(r)}${table(r)}
@@ -181,10 +182,10 @@ CEO.pages.timesheets=ctx=>{
     <h3>${e(person(request.person).name)} · ${e(request.period)}</h3>${summary(r)}${table(r)}
     <p class="muted">${t('After submission, only a return for correction allows edits.','Илгээсний дараа зөвхөн буцаасан бүртгэлийг засна.')}</p>
     <div class="row"><button data-edit>${t('Back to editing','Засварлах')}</button>
-    <button data-send class="primary">${t('Submit for approval','Батлуулахаар илгээх')}</button></div></div>`);
+    <button data-send class="primary">${manager?t('Save for export','Экспортод хадгалах'):t('Submit for approval','Батлуулахаар илгээх')}</button></div></div>`);
    panel.querySelector('[data-edit]').onclick=close;
    const b=panel.querySelector('[data-send]');
-   b.onclick=()=>guard(b,()=>save({...request,action:'timesheets.submit',rows:r.rows},t('Timesheet submitted.','Бүртгэл илгээгдлээ.')));
+   b.onclick=()=>guard(b,()=>save({...request,action:'timesheets.submit',rows:r.rows},manager?t('Saved locally. Export to share with your CEO.','Хадгалагдлаа. Захиралд өгөхийн тулд экспорт хийнэ үү.'):t('Timesheet submitted.','Бүртгэл илгээгдлээ.')));
   }
   replace(old?.rows||[{}]);
  }

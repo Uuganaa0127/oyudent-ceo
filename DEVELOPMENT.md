@@ -1,4 +1,4 @@
-# Oyudent CEO 2.2.0
+# Oyudent CEO 2.3.0
 
 Run the full test suite in this directory with `python3 -B -m unittest discover -v`. The tests use temporary SQLite databases, a simulated HTTP connection and a mocked local model. No office data is needed. Use `python3 -I server.py --demo --port 8733 --open` for interactive checks.
 
@@ -15,3 +15,10 @@ The `source` package version refers to the original budget editor. The top-level
 Set the app version in `versions.py`, add release notes in `public/versions.js` and `CHANGELOG.md`, then test the packaged app and a copy of the previous database. The server supplies the version used in the page title and sidebar. The original budget editor remains an independently versioned subpackage. The HR, timesheets, spreadsheet upload and revision modules require no external Python packages.
 
 The history uses connection-local SQLite triggers in the same transaction as a write. Whitelisted tables are defined in `versions.TABLES`. Never add credentials, personal maps, invitations, survey tokens, raw files or model prompts to that list. Each supported record in an older database gets one baseline. The data directory is private and separate from the source checkout.
+
+
+## Offline exchange
+
+Run `python3 -B -m unittest test_exchange test_manager test_staffwork` and `node test_transferfile.js` for targeted checks. The Node test uses Web Crypto and needs a recent Node version. No Node installation is needed for normal use.
+
+The manager mode has a separate SQLite workspace type, HTTP cookie and action allowlist. Keep the application checks in `exchange.py` even if the UI hides controls. Both the preview and apply paths run server validation under a savepoint. Only selected rows are replayed in the final transaction, preserving the approval workflow. A manager cannot sign off on requests through a file. Only the three inbound packet actions use the larger transfer route. See [MANAGER.md](MANAGER.md) for transfer scope and restrictions.

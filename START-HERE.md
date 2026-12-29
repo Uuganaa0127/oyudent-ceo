@@ -1,4 +1,4 @@
-# Oyudent CEO 2.2.0 • Mac and Windows
+# Oyudent CEO 2.3.0 • Mac and Windows
 
 ## Start here
 
@@ -8,13 +8,16 @@ Extract the full folder. The host computer needs Python 3.9 or newer with SQLite
 | --- | --- | --- |
 | Try fictional examples | `Demo-Mac.command` | `Demo-Windows.cmd` |
 | Use real records on this computer | `Start-Mac.command` | `Start-Windows.cmd` |
+| Manage a team offline | `Manager-Mac.command` | `Manager-Windows.cmd` |
 | Collect answers from phones on your Wi-Fi | `Survey-LAN-Mac.command` | `Survey-LAN-Windows.cmd` |
 
-**New in 2.2** — [Employees and leave](EMPLOYEES.md), [roster import](ROSTER.md), [timesheet approval](TIMESHEETS.md), [budget upload](BUDGET-IMPORT.md) and [version history](EMPLOYEES.md#compare-and-restore). A pre-upgrade backup is created for existing records. See [upgrade and recovery](EMPLOYEES.md#upgrade-and-recovery).
+**New in 2.3** — [Manager files and staff planning](MANAGER.md) let a manager update a team offline and send the CEO one encrypted file for review. Launch Manager on the manager's computer. Use the normal Start launcher on the CEO computer.
+
+**Employee tools** — [Employees and leave](EMPLOYEES.md), [roster import](ROSTER.md), [timesheet approval](TIMESHEETS.md), [budget upload](BUDGET-IMPORT.md) and [version history](EMPLOYEES.md#compare-and-restore). A pre-upgrade backup is created for existing records. See [upgrade and recovery](EMPLOYEES.md#upgrade-and-recovery).
 
 **Command map and surveys** — Open **Command map** to explore company records and connect personal topics. Use Ctrl+K or ⌘K to find a record. See [SURVEYS.md](SURVEYS.md) to publish a survey with a local QR code and [WORKFLOW.md](WORKFLOW.md) for proposals, projects, meetings and agreements. Survey LAN lets the host use the full dashboard and limits other devices to the survey pages. Stop one mode before opening another.
 
-**Upgrading from Oyudent Budget 1.0 or Oyudent CEO 2.0–2.1** — Stop the old server first. Back up the entire hidden `.oyudent-budget` folder under your home directory. Start this version under the same computer account using the same storage path. Sign in with your existing owner account. New tables are added when you first start. If you see an unexpected account setup screen, stop and check the computer account and data directory before adding records. For a custom folder, reuse the same `--data-dir` option. Keep the database, backups, receipts, payroll exports and model reports in protected storage. The database has no separate app-level file encryption.
+**Upgrading from Oyudent Budget 1.0 or Oyudent CEO 2.0–2.2** — Stop the old server first. Back up the entire hidden `.oyudent-budget` folder under your home directory. Start this version under the same computer account using the same storage path. Sign in with your existing owner account. New tables are added when you first start. If you see an unexpected account setup screen, stop and check the computer account and data directory before adding records. For a custom folder, reuse the same `--data-dir` option. Keep the database, backups, receipts, payroll exports and model reports in protected storage. The database has no separate app-level file encryption.
 
 **Demo** — Use [port 8733](http://127.0.0.1:8733/) on the host. The demo is isolated from the office database. It signs in to a fictional owner account and discards changes on restart. Never enter real employee or customer data in the demo. Try opening a pending course, reviewing its expected cash profit and contact target, then approving it. Open **Courses & events** and expand a closed course to compare the plan with attendance, revenue, expenses, contacts and customer feedback. NPS combines responses from surveys linked to that budget. Allocations from locked payslips appear separately for the CEO. Record each actual payment only once.
 
