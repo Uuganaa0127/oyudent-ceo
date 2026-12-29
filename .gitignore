@@ -1,0 +1,32 @@
+# Private runtime and credentials
+.oyudent-budget/
+*.sqlite*
+*.db*
+backups/
+private/
+uploads/
+receipts/
+exports/
+*.pem
+*.key
+*.pfx
+*.crt
+.env*
+*.log
+# Personal exports
+*.csv
+*.json
+!source/package.json
+!source/package-lock.json
+!example-customer-feedback.csv
+!example-CEO-report.json
+# Build and OS files
+*.zip
+*.py[cod]
+__pycache__/
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
