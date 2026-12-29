@@ -1,0 +1,4 @@
+.embedded header{display:none}
+.embedded main.shell{width:100%;max-width:1540px;margin:auto;padding:26px 32px 60px}
+.embedded body{background:#f5f7fa}
+@media(max-width:710px){.embedded main.shell{padding:18px 14px 48px}}

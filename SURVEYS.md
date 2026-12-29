@@ -1,0 +1,33 @@
+# Survey studio / Судалгааны төв
+
+## Run a local survey
+
+1. On the host computer, stop any running Oyudent CEO server. Launch **Survey-LAN-Mac.command** or **Survey-LAN-Windows.cmd**. The terminal alternative is `python3 -I server.py --survey-lan --open` on Mac or `py -3 -I server.py --survey-lan --open` on Windows. Keep this window open and the host awake.
+2. Sign in as the CEO on [the host computer](http://127.0.0.1:8732/). Survey-LAN mode keeps management and staff access on that computer. Phones on the private network can only open survey pages and submit responses. **Start** and **Demo** use local-only links for practice. Full **Office LAN** mode also allows staff sign-in on the network.
+3. Choose **Survey studio**. Enter a short public topic such as “Dental CAD course”, choose the question language and a length of 3, 6 or 8 questions. Select an optional private budget link. When the title is empty, choosing a budget copies its title, so review the public title carefully. Choose **Generate questions**. Built-in English and Mongolian templates use the topic and any linked course or event to select questions. This works offline without an AI model. Override the purpose for a different template or choose **Start blank**.
+4. Edit the wording and choose up to 25 questions. Use the arrows to reorder, mark required items and list 2–12 distinct choices on separate lines for choice questions. Pick **Preview** to test without recording an answer. **Save draft** preserves the form. Fill out the editor before switching pages or changing the app language.
+5. Choose **Publish**. Under **Share & QR**, select the host's private network address reachable from the audience’s Wi-Fi. Try **Open survey** or scan the QR on one phone connected to the same Wi-Fi. A submission from this page counts as a real response. **Copy link** includes the part after `#`. Print the QR code or save it as a PDF through the print dialog. No email, public hosting or automatic outbound sharing occurs.
+6. **Results** shows response counts and question summaries. Choose **Refresh** to load new responses, or **Export answers CSV** to export one row per submission with a UTC timestamp. Treat exports as confidential. **Replace link** disables the previous QR and link. **Close survey** stops new responses. Reopening creates a new address. Duplicate a survey to revise it while preserving earlier answers. Duplication creates a new draft without responses.
+
+### Interpretation and privacy
+
+- Rating questions use 1–5. Recommendation questions use 0–10. Net Promoter Score is the percentage at 9–10 minus the percentage at 0–6. Skipped answers do not enter the denominator. Multiple-choice percentages can total more than 100%.
+- For customer forms, the optional **Customer feedback** checkbox sends each submitted recommendation score and the first non-empty text answer to the CEO’s feedback dashboard. A linked budget also receives the score for course reporting. The standard feedback campaign is created on the first score. Its separate quick-survey link starts disabled. Survey studio controls the custom form link. Team templates always stay out of customer feedback.
+- The system asks for no sign-in or identifying details on the respondent page. Do not ask for names, medical history, patient details or private information. Calendar times and comments can identify people in small groups. Anyone with network access and a valid link may answer. Repeated sends from one page are safe to retry, but reloading creates a new submission opportunity.
+- The language switch translates controls. The author writes question and answer text in one language. Duplicate and translate the wording for a second audience.
+- Use plain HTTP only on a trusted private network for non-sensitive feedback. HTTPS is supported with `--cert`, `--key` and `--host-name`. See START-HERE.md for certificate guidance and substitute `--survey-lan` for `--lan` for survey-only sharing. Do not expose the port on the public internet.
+- If phones cannot connect, confirm the correct private address, host availability, the device's Wi-Fi network, guest-network isolation and the host’s approved private-network firewall rules. A `127.0.0.1` link works on the host only. If the host address changes, reopen **Share & QR** and distribute the updated QR.
+
+If the correct Wi-Fi address is missing, stop the server and start it from the extracted folder with the host’s private IPv4 address. For example, on Mac run `python3 -I server.py --survey-lan --host-name 192.168.1.20 --open`. On Windows use `py -3` in place of `python3`. Substitute the address assigned to the host on your own network. This option adds a share address and does not change your network settings.
+
+## Дотоод сүлжээнд судалгаа явуулах
+
+1. Үндсэн компьютер дээрх өмнөх серверээ зогсоож **Survey-LAN-Mac.command** эсвэл **Survey-LAN-Windows.cmd** файлыг нээнэ. Серверийн цонхыг хаахгүй, компьютерийг унтуулахгүй. Захирал [үндсэн компьютер дээр](http://127.0.0.1:8732/) нэвтэрнэ. Энэ горимд Wi-Fi сүлжээнд байгаа утаснаас зөвхөн судалгааг нээж хариулт өгнө.
+2. **Судалгаа үүсгэх** хэсэгт нийтэд харагдах товч сэдэв оруулж хэл, асуултын тоо, шаардлагатай бол холбох төсвөө сонгоно. **Асуулт үүсгэх** товчоор сургалт, арга хэмжээ, эмнэлэг, бүтээгдэхүүн, багийн эсвэл ерөнхий загвар автоматаар үүснэ. Интернэт, AI загвар шаардахгүй. Төсвийн гарчиг автоматаар орсон бол нийтлэхээсээ өмнө нягтална уу.
+3. Нийт 25 хүртэл асуулт оруулж, дарааллыг сумаар өөрчилнө. Сонголттой асуултад мөр бүрд нэгээр 2–12 сонголт бичнэ. **Харах** товчоор хариулт хадгалалгүй туршаад **Ноорог хадгалах**, дараа нь **Нийтлэх** товчийг дарна.
+4. **Хуваалцах, QR** хэсгээс Wi-Fi сүлжээний зөв хаягийг сонгож утсаараа QR кодыг уншуулна. Эсвэл `#` тэмдэгтэй хэсгийг нь хамт хуулж холбоосоо түгээнэ. QR кодыг хэвлэх эсвэл PDF болгон хадгална. Утас үндсэн компьютертэй ижил дотоод сүлжээнд холбогдсон байна.
+5. **Үр дүн** хэсгээс асуулт бүрийн дүнг үзэж, шинэчилж, хариултыг CSV хэлбэрээр татна. Үйлчлүүлэгчийн судалгаанд сонгосон тохиолдолд санал болгох оноо болон эхний бичсэн хариулт хэрэглэгчийн саналд орно. Багийн судалгаа хэрэглэгчийн үнэлгээнд нөлөөлөхгүй.
+6. **Судалгааг хаах** эсвэл **Холбоос солих** товч өмнөх холбоос, QR кодыг хүчингүй болгоно. Хариулттай судалгааны асуултыг өөрчлөхдөө хуулбар үүсгэнэ.
+
+Энгийн HTTP нь шифрлэлтгүй. Итгэмжлэгдсэн дотоод сүлжээнд нууц бус санал авахад ашиглана. Нэр, холбоо барих мэдээлэл, эмчилгээний түүх, өвчтөний мэдээлэл бүү асуу. Сүлжээнд холбогдож, хүчинтэй холбоос авсан хүн хариулт өгөх боломжтой. Хэл солиход товчлуурын хэл өөрчлөгдөнө. Асуулт, сонголтын орчуулгыг зохиогч оруулна.
+

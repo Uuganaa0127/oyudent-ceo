@@ -1,0 +1,56 @@
+{
+  "schema": "oyudent-ceo/1",
+  "as_of": "2026-12-30",
+  "currency": "MNT",
+  "scope": "all_time_except_current_week",
+  "budgets": {
+    "requests": 13,
+    "pending": 3,
+    "requested_pending": 7831000,
+    "approved_including_closed": 24636000,
+    "recorded_spending": 21389950,
+    "over_budget": 1
+  },
+  "closed_courses_and_events": {
+    "count": 6,
+    "revenue": 21605000,
+    "recorded_costs": 16739100,
+    "profit": 4865900,
+    "margin_percent": 22.52,
+    "attendees": 144,
+    "contacts": 54
+  },
+  "goals": {
+    "total": 2,
+    "met": 0,
+    "overdue_unfinished": 0,
+    "mean_progress_percent": 61.5
+  },
+  "current_week": {
+    "monday": "2026-12-28",
+    "people": 7,
+    "submitted": 4,
+    "blockers": 1,
+    "mean_confidence": 83.8
+  },
+  "customer_feedback": {
+    "responses": 12,
+    "promoters": 8,
+    "passives": 2,
+    "detractors": 2,
+    "unresolved": 3,
+    "nps": 50,
+    "topic_counts": {
+      "course": 4,
+      "service": 4,
+      "product": 3,
+      "value": 1,
+      "other": 0
+    }
+  },
+  "follow_up": {
+    "open": 3,
+    "open_risks": 1,
+    "overdue": 0
+  }
+}

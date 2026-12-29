@@ -1,0 +1,34 @@
+.rail{overflow:hidden;--accent:#6cebd4}.rail nav{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a4056 transparent;flex:1 1 auto;padding:0 12px 10px}.navitem{min-height:35px;font-size:13px;padding:8px 10px;margin-bottom:2px}.sectionlabel{margin:16px 11px 6px}.rail .brand{padding:21px 19px 9px}.rail footer{padding:14px 16px}.topbar #finder{gap:9px;font-weight:450;color:var(--muted);margin-right:10px}.topbar #finder kbd{font:11px system-ui;background:#7897a619;padding:1px 4px;border-radius:3px}
+@media(max-height:870px){.navitem{padding-block:6px;min-height:32px}.sectionlabel{margin-top:11px}.rail .brand{padding-block:15px 5px}.rail footer{padding-block:13px}}
+@media(max-width:1060px){.topbar #finder span,.topbar #finder kbd{display:none}.topbar #finder{margin-right:0}}
+@media(max-width:740px){.day,#refresh{display:none}.topbar b{font-size:13px}.topbar .actions{gap:1px}.topbar .small{padding:6px}.topbar #finder{border:0;background:transparent}.topbar .lang{padding:2px}}
+@media(max-width:430px){.topbar .demotag{font-size:8px}.topbar #theme{display:none}}
+@media screen{
+:root.night{--paper:#0a101d;--ink:#e6eefb;--muted:#9aabc3;--teal:#6ee2cf;--slate:#a5b8d2;--line:#26354b;--pale:#142c39;--shadow:none;--card:#111d2e;--field:#0c1626;--edge:#324159;--soft:#1a293f;--hover:#20334d;color:var(--ink);background:var(--paper);color-scheme:dark}
+.night .work{background:radial-gradient(ellipse at 70% 5%,#12223888,transparent 60%)}
+.night .rail{background:linear-gradient(165deg,#101d30,#0d1928 60%,#0c1727);border-right:1px solid #223043}.night .navitem{color:#b6c5dc}.night .navitem .ico{color:#92a8c5}.night .navitem:hover{background:#20314d;color:white}.night .navitem.active{background:linear-gradient(110deg,#174043,#163237);color:#8df3e3;box-shadow:inset 3px 0 #61d9c6}.night .navitem.active .ico{color:#79e5d2}.night .navitem b{background:#293951;color:#bfcee4}
+.night .brand svg{filter:drop-shadow(0 0 12px #64ecd029)}.night .brand span,.night .eyebrow,.night .st-eyebrow,.night .st-ink,.night .good,.night .st-snapshot strong,.night .st-links button.st-link{color:var(--teal)}.night .sectionlabel{color:#8599b4}.night .topbar{background:#0e1829eb;backdrop-filter:blur(16px);border-color:#25314a}.night .avatar{background:#253753;color:#cfe4fc}.night .day,.night #refresh,.night #theme{color:#a9bdd5}.night .rail footer small{color:#9badc7}
+.night .demotag,.night .gold,.night .st-blocker,.night .ovf-low{background:#493623;color:#ffd392}
+.night :where(button,.btn){background:var(--soft);border-color:var(--edge)}
+.night :where(button,.btn):hover{background:var(--hover)}
+.night .primary{background:#69e3cb;color:#062526;border-color:#69e3cb;box-shadow:0 3px 16px #44edc214}.night .primary:hover{background:#96f4de}
+.night .ghost{background:transparent;border-color:transparent;color:var(--teal)}.night .ghost:hover{background:#22344d;color:#aefbed}.night .danger,.night .chip.bad{color:#ffacae;background:#422735;border-color:#683447}.night .bad{color:#ffa5ac}.night .topbar .lang{color:var(--muted);background:#101c2f;border-color:#28344a}.night .lang .on{background:#213449;color:#70ead4}
+.night .panel,.night .kpi,.night dialog,.night .dialogtitle,.night .signin{background:var(--card);border-color:var(--line)}.night dialog::backdrop{background:#000a17a6}
+.night input:not([type=radio],[type=checkbox],[type=range]),.night select,.night textarea{background:var(--field);border-color:var(--edge);color:var(--ink)}.night input:focus,.night textarea:focus,.night select:focus{border-color:#58cdb8}
+.night th,.night .chip,.night .ovf-score,.night .st-hint,.night .ovf-example,.night .local-ai pre{background:var(--soft);color:#bccfe6}
+.night .metric .actions,.night .st-person small,.night .st-wrap h4,.night .st-link small,.night .readout,.night .legend,.night .st-snapshot,.night .starter p{color:#acbed4}
+.night .st-wrap .st-vision,.night .starter,.night .privacy,.night .forecast,.night .st-directory .st-person[aria-pressed=true],.night .os-sharing .os-notice{background:linear-gradient(115deg,#142d38,#112835);color:#a6eedc;border-color:#285059}.night .st-statement{color:var(--ink)}
+.night .blue{background:#20385c;color:#93bdf8}.night .lilac{background:#342a53;color:#c7abff}.night .jade,.night .chip.good,.night .ovf-score.ovf-high,.night .st-avatar,.night .os-index{background:#173e40;color:#89efdb}
+.night .nm-panel i{color:var(--tint)}.night .nm-panel>button,.night .quickresults>button,.night .qline,.night .todo,.night .st-directory .st-person,.night .st-links button.st-link,.night .barpair{background:transparent}
+.night .nm-panel>button:hover,.night .quickresults>button:hover,.night .metric:hover,.night .qline:hover,.night .todo:hover,.night .st-directory .st-person:hover,.night .st-links button.st-link:hover,.night .barpair:hover{background:#192b40}
+.night .ring{background:conic-gradient(#6de9d4 var(--value),#283950 0deg)}.night .ring b{background:#112835}.night .track,.night .ovf-metrics i,.night .st-wrap progress::-webkit-progress-bar{background:#263950}.night .barpair i,.night .legend span:before{background:#638ad6}.night .barpair i+i,.night .legend span:nth-child(2):before{background:#5fd4bf}
+.night td,.night th,.night .todo,.night .qline,.night .guide,.night .st-links,.night .st-task,.night .st-record,.night .st-form fieldset,.night .st-profile section{border-color:var(--line)}
+.night .os-form{color:#17334a;color-scheme:light}.night .os-form textarea{color:#17334a;background:white;border-color:#b4cdc9}
+.night .nm-console .nm-center{color:var(--tint)}.night .nm-center .ico{color:var(--tint)}
+.night .nm-console .nm-path button{background:transparent;border:none}
+.night .nm-bar button,.night .nm-foot button,.night .nm-current button,.night .nm-pairs button{background:#19293b;border-color:#30445e;color:#d7e8ff}
+.night .nm-console .nm-card{background:linear-gradient(115deg,color-mix(in srgb,var(--tint) 9%,#102033),#111c30 88%);border-color:var(--rim)}
+.night .nm-console .nm-card:hover{border-color:var(--tint)}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media screen{.night .rail .navitem:not(.active):not(:hover){background:transparent}.night .rail .navitem:hover{background:#20314d}}

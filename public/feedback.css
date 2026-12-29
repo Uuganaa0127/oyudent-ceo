@@ -1,0 +1,67 @@
+/* Standalone customer page. Keep its styles separate from the CEO workspace. */
+body.ovf-survey {
+  margin: 0; padding: 0 18px 40px; background: #f2f7f7; color: #172f3d;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+.ovf-survey * { box-sizing: border-box; }
+.ovf-survey main,.ovf-head { width: min(650px,100%); margin: auto; }
+.ovf-head { display:flex; align-items:center; justify-content:space-between; padding: 26px 0; }
+.ovf-head strong { display:flex; align-items:center; gap:9px; font-size:21px; letter-spacing:-.6px; }
+.ovf-survey main { border:1px solid #d9e6e7; padding:clamp(20px,5vw,40px); border-radius:20px; background:white; box-shadow:0 12px 36px #17374909; }
+.ovf-survey small { color:#087567; font-weight:700; font-size:14px; }
+.ovf-survey h1 { margin: 5px 0 25px; font-size:clamp(24px,5vw,32px); line-height:1.23; letter-spacing:-.65px; overflow-wrap:anywhere; }
+.ovf-survey fieldset { min-inline-size:0; margin:0; padding:0; border:none; }
+.ovf-survey label,.ovf-survey legend { display:block; font-weight:600; padding:0; }
+.ovf-survey form>label { margin-top:22px; }
+.ovf-survey textarea,.ovf-survey select,.ovf-survey button { display:block; padding:11px; border:1px solid #bdced0; font:inherit; color:inherit; background:white; border-radius:9px; }
+.ovf-survey textarea,.ovf-survey select { width:100%; margin-top:8px; font-weight:400; resize:vertical; }
+.ovf-survey button { cursor:pointer; font-weight:600; }
+.ovf-head button { padding:7px 12px; font-size:14px; }
+.ovf-survey form button { margin-top:22px; width:100%; background:#007263; color:white; border-color:transparent; }
+.ovf-survey button:disabled { opacity:.65; cursor:wait; }
+.ovf-survey p,.ovf-ends { margin:8px 0 0; font-size:14px; color:#536c79; }
+.ovf-survey [role=alert] { color:#a13326; }
+.ovf-scale { display:grid; grid-template-columns:repeat(11,1fr); gap:5px; margin-top:14px; }
+.ovf-scale label { position:relative; cursor:pointer; }
+.ovf-scale input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+.ovf-scale span { display:grid; place-items:center; border:1px solid #bdced0; border-radius:8px; min-height:45px; }
+.ovf-scale label:hover span { background:#e4f5ef; }
+.ovf-scale input:checked+span { background:#007263; color:white; border-color:transparent; }
+.ovf-survey :is(button,textarea,select):focus-visible,.ovf-scale input:focus-visible+span { outline:3px solid #14978a; outline-offset:2px; }
+.ovf-ends { display:flex; justify-content:space-between; gap:12px; font-size:13px; }
+.ovf-ends span:last-child { text-align:right; }
+.ovf-done { display:grid; place-items:center; color:#097665; background:#def7ee; border-radius:50%; width:48px; height:48px; margin-bottom:15px; font-size:23px; }
+@media (max-width:570px) {
+  .ovf-scale { grid-template-columns:repeat(6,1fr); gap:6px; }
+  .ovf-head { padding:18px 0; }
+}
+
+/* Feedback within the owner workspace */
+.ovf-work select { width:auto; max-width:100%; }
+.ovf-work [data-ovf-scope] { width:min(100%,340px); }
+.ovf-work h2,.ovf-start h2,.ovf-start p { margin:0; }
+.ovf-start p { max-width:64ch; }
+.ovf-work .panel,.ovf-work .actions,.ovf-form { min-width:0; }
+.ovf-work,.ovf-form { overflow-wrap:anywhere; }
+.ovf-work .muted,.ovf-form .muted { font-size:13px; }
+.ovf-example { font-size:13px; background:#f3f6f8; border-radius:8px; padding:12px; }
+.ovf-metrics { display:grid; gap:10px; margin:17px 0; }
+.ovf-metrics>div { display:grid; align-items:center; grid-template-columns:62px minmax(30px,1fr) minmax(25px,auto) 40px; gap:9px; font-size:13px; font-variant-numeric:tabular-nums; }
+.ovf-topics>div { grid-template-columns:minmax(75px,40%) minmax(30px,1fr) minmax(25px,auto) 40px; }
+.ovf-metrics i,.ovf-metrics b { height:8px; border-radius:6px; display:block; }
+.ovf-metrics i { background:#edf3f5; }
+.ovf-metrics b { background:#0c9081; }
+.ovf-topics b { background:#668bc8; }
+.ovf-metrics strong,.ovf-metrics span:nth-child(3) { text-align:right; }
+.ovf-entry { border-top:1px solid var(--line,#e2e9eb); padding:14px 0; display:grid; grid-template-columns:55px minmax(0,1fr) auto; gap:14px; align-items:center; }
+.ovf-entry:last-child { padding-bottom:0; }
+.ovf-score { padding:10px 4px; font-size:17px; background:#edf2f6; text-align:center; border-radius:10px; }
+.ovf-score small { font-size:11px; margin-left:1px; font-weight:500; }
+.ovf-high { background:#e3f6ee; color:#00735f; }
+.ovf-low { background:#fff0e7; color:#ae471c; }
+.ovf-meta { margin-bottom:3px; }
+.ovf-comment { white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:700px) {
+  .ovf-entry { grid-template-columns:52px minmax(0,1fr); gap:8px 12px; }
+  .ovf-entry .actions { grid-column:2; }
+}

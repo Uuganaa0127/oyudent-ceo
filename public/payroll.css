@@ -1,0 +1,32 @@
+.pay-page { min-width:0; }
+.pay-page [hidden], #pay-print-only { display:none !important; }
+.pay-page h2, .pay-page h3, .pay-page p { margin:0; }
+.pay-page .panel, .pay-page .stack, .pay-page label, .pay-page .grid2 > div { min-width:0; }
+.pay-page td small { display:block; color:var(--slate,#637786); }
+.pay-page .pay-value { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pay-page .kpi strong { font-size:clamp(1.15rem,2vw,1.65rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.pay-page .kpi small { display:block; }
+.pay-empty { text-align:center; background:var(--pale,#eff8f5); padding:32px 16px; border-radius:12px; }
+.pay-empty p { margin-top:5px; color:var(--slate,#637786); }
+.pay-line { display:flex; gap:8px; justify-content:space-between; align-items:baseline; padding:7px 0;
+  border-bottom:1px solid var(--line,#dfebea); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.pay-line b { text-align:right; }
+.pay-emph { padding:12px; margin-top:8px; background:var(--pale,#eff8f5); border-radius:10px; border:0;
+  color:var(--teal,#007668); font-weight:650; }
+.pay-note { white-space:pre-wrap; overflow-wrap:anywhere; }
+.pay-alloc { display:grid; grid-template-columns:minmax(0,2fr) minmax(86px,1fr) auto auto; align-items:end; gap:12px; }
+.pay-alloc .pay-part { align-self:end; padding-bottom:7px; }
+.pay-alloc input, .pay-alloc select { min-width:0; width:100%; }
+.pay-review .row { justify-content:flex-end; }
+.pay-review #pay-error { flex:1 1 220px; }
+.pay-page #pay-assignments:empty { display:none; }
+@media (max-width:760px) {
+  .pay-alloc { grid-template-columns: minmax(0,1fr) auto; }
+  .pay-page .actions { flex-wrap:wrap; }
+}
+@media print {
+  body.pay-printing > :not(#pay-print-only) { display:none !important; }
+  body > #pay-print-only { display:grid !important; gap:14px; border:none; box-shadow:none; font-size:11pt; padding:0; }
+  #pay-print-only .grid2 { display:grid !important; grid-template-columns:1fr 1fr; gap:22px; }
+  #pay-print-only .pay-line { break-inside:avoid; }
+}
