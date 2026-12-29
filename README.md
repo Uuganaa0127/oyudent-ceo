@@ -1,4 +1,4 @@
-# Oyudent CEO 2.1.0
+# Oyudent CEO 2.2.0
 
 Run budgets, course reviews, payroll, projects and customer surveys from one Windows PC or Mac. Choose English or Mongolian in the app. Records stay in a SQLite database on the host. All financial totals use MNT.
 
@@ -12,7 +12,14 @@ Run budgets, course reviews, payroll, projects and customer surveys from one Win
 | Create the CEO account and work locally | `Start-Windows.cmd` | `Start-Mac.command` |
 | Collect survey answers from phones | `Survey-LAN-Windows.cmd` | `Survey-LAN-Mac.command` |
 
-Run one mode at a time. Finish setup on the host. Local and Survey LAN modes use the same data. Demo uses a separate temporary database. If upgrading from Oyudent Budget 1.0 or CEO 2.0, stop the previous server and back up the full `.oyudent-budget` directory before starting. See the [setup and backup guide](START-HERE.md) for terminal commands, custom storage, staff access and HTTPS.
+Run one mode at a time. Finish setup on the host. Local and Survey LAN modes use the same data. Demo uses a separate temporary database. If upgrading from Oyudent Budget 1.0 or CEO 2.0–2.1, stop the previous server and back up the full `.oyudent-budget` directory before starting. See the [setup and backup guide](START-HERE.md) for terminal commands, custom storage, staff access and HTTPS.
+
+## Manage employee hours and budgets
+
+1. Open [Employees](EMPLOYEES.md) to set up current staff or [import new hires](ROSTER.md). A private record can be linked to a staff login later.
+2. With [Timesheets](TIMESHEETS.md), employees submit monthly hours and the CEO reviews them. Approved hours and optional course allocations can populate payroll drafts.
+3. Use [Upload budget](BUDGET-IMPORT.md) to preview expenses in MNT before sending the request. All three upload tools include templates and accept XLSX, CSV and TSV files up to 2 MB. Use values only.
+4. Open [Version history](EMPLOYEES.md#compare-and-restore) to track changes and restore prior employee settings. See [release notes](CHANGELOG.md) and [upgrade instructions](EMPLOYEES.md#upgrade-and-recovery).
 
 ## Run a survey at a course
 

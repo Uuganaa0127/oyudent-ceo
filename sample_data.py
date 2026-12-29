@@ -82,7 +82,10 @@ def populate(db):
         for e in budget["expenses"]:
             db.execute("INSERT INTO expenses VALUES (?,?,NULL,NULL)",(e["id"],bid))
         budgets.append(budget)
-    for module in (strategy, payroll, feedback, executive, workflow, forms):
+    import versions, hr, timesheets
+    versions.track(db,people[0],"demo")
+    versions.baseline(db)
+    for module in (strategy, payroll, feedback, executive, workflow, forms, hr, timesheets):
         module.seed(db,people,budgets)
     token=secrets.token_urlsafe(32)
     db.execute("INSERT INTO sessions VALUES(?,?,?)",(srv.digest(token),people[0]["id"],int(time.time())+srv.SESSION_SECONDS))

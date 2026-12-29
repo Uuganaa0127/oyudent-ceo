@@ -22,6 +22,11 @@ window.CEO={pages:{}};
    return day.toLocaleDateString('en-GB',{day:'numeric',month:full?'long':'short',year:'numeric',timeZone:'Asia/Ulaanbaatar'});
  };
  const paths={
+ hr:'M6 4H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 2h6v4H9zM11 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 17c0-4 8-4 8 0m2-6h4m-4 4h3',
+ timesheets:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2',
+ budgetimport:'M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M12 16V3M6 9l6-6 6 6',
+ versions:'M3 6v5h5M4 10a9 9 0 1 1 1 7M12 7v5l4 2',
+
  map:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M6 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M22 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M6 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M22 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M6 6l3 3m6 0 3-3M6 18l3-3m6 0 3 3',
  proposals:'M5 10V3h10l4 4v14H5v-5 M14 3v5h5 M2 13h12 M10 9l4 4-4 4',
  projects:'M3 5h18v15H3z M9 9v7M15 9v4',
@@ -124,8 +129,8 @@ window.CEO={pages:{}};
    const groups=[
     [t('Workspace','Ажлын орчин'),[['map',t('Command map','Удирдлагын зураглал')],['overview',t('Overview','Тойм')],['strategy',t('Strategy & goals','Стратеги, зорилго')],['weekly',t('Weekly forecasts','7 хоногийн төлөв')],['reviews',t('Decisions & reviews','Шийдвэр, үнэлгээ'),true]]],
     [t('Execution','Гүйцэтгэл'),[['proposals',t('Proposals','Төслийн санал')],['projects',t('Projects','Төслүүд')],['meetings',t('Meetings','Хурал')],['agreements',t('Agreements','Гэрээ')]]],
-    [t('Finance','Санхүү'),[['budget',t('Budget requests','Төсвийн хүсэлт')],['spend',t('Spending & results','Зарцуулалт, үр дүн')],['course',t('Courses & events','Сургалт, арга хэмжээ')],['payroll',t('Payroll','Цалин'),true]]],
-    [t('Organization','Байгууллага'),[['people',t('People & org chart','Ажилтнууд, бүтэц')],['teams',t('Departments','Хэлтсүүд'),true],['forms',t('Survey studio','Судалгаа үүсгэх'),true],['feedback',t('Customer feedback','Хэрэглэгчийн санал'),true],['ai',t('Local AI','Дотоод AI'),true]]]
+    [t('Finance','Санхүү'),[['budget',t('Budget requests','Төсвийн хүсэлт')],['budgetimport',t('Upload budget','Төсөв оруулах')],['spend',t('Spending & results','Зарцуулалт, үр дүн')],['course',t('Courses & events','Сургалт, арга хэмжээ')],['payroll',t('Payroll','Цалин'),true]]],
+    [t('Organization','Байгууллага'),[['hr',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил')],['timesheets',t('Timesheets','Цагийн бүртгэл')],['people',t('People & org chart','Ажилтнууд, бүтэц')],['teams',t('Departments','Хэлтсүүд'),true],['forms',t('Survey studio','Судалгаа үүсгэх'),true],['feedback',t('Customer feedback','Хэрэглэгчийн санал'),true],['ai',t('Local AI','Дотоод AI'),true],['versions',t('Version history','Хувилбарын түүх'),true]]]
    ];
    const items=groups.flatMap(g=>g[1]).filter(m=>!m[2]||admin);
    if(!items.some(x=>x[0]===route))route='map';
@@ -133,11 +138,13 @@ window.CEO={pages:{}};
    const frame=['budget','spend','teams'].includes(route);
    const countProposals=(s.workflow?.proposals||[]).filter(p=>admin&&p.status==='ceo'||p.status==='department'&&p.reviewer===s.user.id).length;
    const username=esc(s.user.name),initials=esc(s.user.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());
-   document.title=name+' · Oyudent CEO 2.1.0';
+   const hourQueue=s.timesheets.sheets.filter(r=>r.status===(admin?'submitted':'returned')).length;
+   const requests=admin?s.hr.leave.filter(r=>r.status==='pending').length:0;
+   document.title=name+' · Oyudent CEO '+s.version;
    const railScroll=$('.rail nav')?.scrollTop||0;
    app.innerHTML=`<div class="layout"><button id="shade" aria-label="Close menu"></button><aside class="rail">
-    ${logo()}<nav>${groups.map(([title,links])=>`<div class="sectionlabel">${title}</div>`+links.filter(item=>!item[2]||admin).map(([key,label])=>
-      `<button class="navitem ${key===route?'active':''}" data-route="${key}" ${key===route?'aria-current="page"':''}>${icon(key)}${label}${key==='budget'&&pending?'<b>'+pending+'</b>':key==='proposals'&&countProposals?'<b>'+countProposals+'</b>':''}</button>`).join('')).join('')}</nav>
+    ${logo()}<div class="hr-version">v${esc(s.version)} · ${s.demo?'DEMO':s.surveyOnly?'SURVEY LAN':s.lan?'OFFICE LAN':'OYUDENT'}</div><nav>${groups.map(([title,links])=>`<div class="sectionlabel">${title}</div>`+links.filter(item=>!item[2]||admin).map(([key,label])=>
+      `<button class="navitem ${key===route?'active':''}" data-route="${key}" ${key===route?'aria-current="page"':''}>${icon(key)}${label}${key==='timesheets'&&hourQueue?'<b>'+hourQueue+'</b>':key==='hr'&&requests?'<b>'+requests+'</b>':key==='budget'&&pending?'<b>'+pending+'</b>':key==='proposals'&&countProposals?'<b>'+countProposals+'</b>':''}</button>`).join('')).join('')}</nav>
     <footer><span class="avatar">${initials}</span><div><b>${username}</b><small>${admin?t('Chief executive','Гүйцэтгэх захирал'):esc(s.user.dept)}</small></div>
     ${s.demo?'':'<button id="logout" title="'+t('Sign out','Гарах')+'" class="ghost small">'+icon('logout')+'</button>'}</footer></aside>
     <div class="work"><header class="topbar"><div class="actions"><button class="ghost small" id="mobile" aria-label="Menu">${icon('menu')}</button>

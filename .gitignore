@@ -30,3 +30,11 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Employee and finance spreadsheets
+*.xlsx
+*.xls
+*.xlsm
+*.tsv
+*.ods
+*.pdf

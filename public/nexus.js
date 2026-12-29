@@ -49,6 +49,7 @@ CEO.pages.map=ctx=>{
  if(admin)leaf('strategy','risks',t('Decisions & risks','Шийдвэр ба эрсдэл'),review.length+' '+t('open actions','ажил'),'reviews');
  for(const g of st.goals)leaf('strategy',g.id,g.title,g.progress+'% · '+date(g.due),'strategy',null,g.id);
  leaf('finance','budgets',t('All budgets','Бүх төсөв'),s.requests.length+' '+t(s.requests.length===1?'request':'requests','хүсэлт'),'budget');
+ leaf('finance','importBudget',t('Upload budget','Төсөв оруулах'),'XLSX · CSV','budgetimport');
  leaf('finance','spend',t('Spending','Зарцуулалт'),money(sum(s.requests,r=>sum(r.expenses,x=>x.void?0:x.amount))),'spend');
  leaf('finance','classes',t('Course results','Сургалтын үр дүн'),planned.length+' '+t('planned','төлөвлөсөн'),'course');
  if(admin)leaf('finance','pay',t('Payroll','Цалин'),locked.length+' '+t('locked this month','энэ сард баталсан'),'payroll');
@@ -61,6 +62,8 @@ CEO.pages.map=ctx=>{
  leaf('planning','proposals',t('All proposals','Бүх санал'),approvals.length+' '+t('for your review','хянах санал'),'proposals');
  leaf('planning','agreements',t('Agreements','Гэрээ'),w.agreements.length+' '+t(w.agreements.length===1?'draft':'drafts','ноорог'),'agreements');
  for(const p of w.proposals)leaf('planning',p.id,p.title,p.dept+' · '+date(p.due),'proposals',null,p.id);
+ leaf('team','staffRecords',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил'),t('Profiles & leave','Бүртгэл, чөлөө'),'hr');
+ leaf('team','hours',t('Timesheets','Цагийн бүртгэл'),t('Upload or review hours','Цаг оруулах, хянах'),'timesheets');
  leaf('team','org',t('Org chart','Бүтэц'),s.people.length+' '+t(s.people.length===1?'person':'people','хүн'),'people');
  if(admin)leaf('team','invites',t('Departments','Хэлтсүүд'),t('Manage access','Эрх удирдах'),'teams');
  for(const person of s.people)leaf('team',person.id,person.name,person.dept,'people',null,person.id);
@@ -128,6 +131,8 @@ CEO.pages.map=ctx=>{
     ${rows.slice(0,3).join('')||'<p class="muted">'+more+'</p>'}</section>`;
    return `<div class="grid3 nm-panels">`+
     panel(t('Review queue','Хянах хүсэлт'),'budget',[
+      ...(admin?s.timesheets.sheets.filter(r=>r.status==='submitted').map(r=>row('timesheets',r.id,r.name,t('Timesheet','Цагийн бүртгэл')+' · '+r.period,colors[4])):[]),
+      ...(admin?s.hr.leave.filter(r=>r.status==='pending').map(r=>row('hr','leave',r.name,t('Leave','Чөлөө')+' · '+date(r.start),colors[0])):[]),
       ...approvals.map(r=>row('proposals',r.id,r.title,t('Proposal','Санал')+' · '+r.dept,colors[3])),
       ...pending.map(r=>row('budget',r.id,r.plan.title,t('Budget','Төсөв')+' · '+r.plan.dept,colors[2]))],t('No pending requests.','Хүлээгдэж буй хүсэлт алга.'))+
     panel(t('Next deadlines','Ойрын хугацаа'),'projects',[

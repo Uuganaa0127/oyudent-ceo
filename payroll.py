@@ -74,7 +74,8 @@ def _identity(db, data, existing):
         # No account required. These private employee identities are never added to the team.
         employee = dict(person=str(uuid.uuid4()), name=srv.field(data, "name"),
                         dept=srv.field(data, "dept"), manual=True)
-        names = list(db.execute("SELECT name,dept FROM accounts WHERE active=1"))
+        import hr
+        names = [(x["name"],x["dept"]) for x in hr.directory(db)]
         for row in db.execute("SELECT data FROM payroll_entries"):
             old = json.loads(row[0])
             if old["manual"]:
@@ -87,11 +88,25 @@ def _identity(db, data, existing):
     account = db.execute("SELECT name,dept FROM accounts WHERE active=1 AND id=?", (pid,)).fetchone()
     if account:
         return dict(person=pid, name=account[0], dept=account[1], manual=False)
-    previous = db.execute("SELECT data FROM payroll_entries WHERE person=? ORDER BY period DESC LIMIT 1",
-                          (pid,)).fetchone()
-    previous = json.loads(previous[0]) if previous else None
-    srv.check(previous and previous["manual"], "Choose an active employee.", 404)
-    return {k: previous[k] for k in ("person", "name", "dept", "manual")}
+    import hr
+    worker = hr.employee(db,pid)
+    srv.check(worker,"Choose an active employee.",404)
+    return dict(person=pid, name=worker["name"], dept=worker["dept"], manual=True)
+
+
+def _link(db, data, existing, result):
+    import timesheets
+    key = data.get("timesheetId") or ""
+    prior = (existing or {}).get("timesheetId")
+    srv.check(not prior or prior==key, "Keep the approved timesheet linked.",409)
+    if not key:
+        return
+    sheet = timesheets.get_approved(db,srv.uid(data,"timesheetId"))
+    srv.check(sheet["person"]==result["person"] and sheet["period"]==result["period"],
+              "This timesheet belongs to another employee or month.",409)
+    srv.check((sheet["hours"],sheet["overtime"]) == (result["hours"],result["overtime"]),
+              "Hours must match the approved timesheet.",409)
+    result.update(timesheetId=sheet["id"],timesheetRev=sheet["rev"])
 
 
 def _draft(db, body, existing):
@@ -125,6 +140,7 @@ def _draft(db, body, existing):
                   overtimePay=extra, gross=gross, deductions=withheld, net=gross - withheld,
                   notes=srv.field(body, "notes", False, 2000), status="draft",
                   allocations=_allocations(db, body.get("allocations", []), hours, regular))
+    _link(db, body, existing, result)
     return result
 
 

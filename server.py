@@ -31,8 +31,8 @@ if __name__ == "__main__":
     sys.modules["server"] = sys.modules[__name__]
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms")
-SHARED_MODULES = ("strategy","mindmap","workflow")
+MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms", "hr", "timesheets", "budgetimport", "versions", "roster")
+SHARED_MODULES = ("strategy","mindmap","workflow","hr","timesheets","budgetimport")
 PUBLIC_ACTIONS = {"respond.info":"forms","respond.submit":"forms","survey.info":"feedback","survey.submit":"feedback"}
 GUEST_PATHS = frozenset(("/survey.html","/survey.js","/feedback.css","/respond.html","/respond.js","/forms.css","/favicon.svg"))
 PRIVATE_NETS = tuple(ipaddress.ip_network(n) for n in ("192.168.0.0/16","10.0.0.0/8","172.16.0.0/12"))
@@ -108,10 +108,14 @@ def initialize(path):
     data.mkdir(exist_ok=True, parents=True, mode=0o700)
     file = data / "oyudent.sqlite3"
     with contextlib.closing(sqlite3.connect(str(file))) as db:
+        import versions
+        versions.backup_before_upgrade(db,data)
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
         for module in MODULES:
             db.executescript(importlib.import_module(module).SCHEMA)
+        with db:
+            versions.baseline(db)
     return file
 
 
@@ -298,6 +302,7 @@ def sign_in(db, body, local):
         user_id = row["id"]
     else:
         name = field(body, "name")
+        linked = None
         if action == "setup":
             check(local, "Set up the owner on the server computer.", 403)
             check(not has_owner(db), "Owner already registered.", 409)
@@ -306,9 +311,13 @@ def sign_in(db, body, local):
             invitation = db.execute("SELECT * FROM invites WHERE digest=? AND email=? AND expires>?",
                                     (digest(field(body, "code")), email, epoch)).fetchone()
             check(invitation, "Invalid, expired or previously used invitation.", 403)
+            import hr
+            linked = hr.claimed(db,invitation)
             dept = invitation["dept"]
             db.execute("DELETE FROM invites WHERE id=?", (invitation["id"],))
-        user_id = str(uuid.uuid4())
+        user_id = linked["id"] if linked else str(uuid.uuid4())
+        if linked:
+            name = linked["name"]
         salt = secrets.token_bytes(16)
         verifier = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, KDF_ROUNDS)
         db.execute("INSERT INTO accounts(id,name,email,dept,admin,salt,verifier,rounds) VALUES(?,?,?,?,?,?,?,?)",
@@ -323,6 +332,8 @@ def sign_in(db, body, local):
 def viewer_state(db, user, local, lan):
     result = {"mode": "local", "setup": local and not has_owner(db), "user": user,
               "members": [], "requests": [], "lan": ""}
+    import versions
+    result["version"] = versions.VERSION
     if not user:
         return result
     if user["admin"]:
@@ -351,13 +362,16 @@ def operate(db, user, body):
     if action in PUBLIC_ACTIONS:
         return importlib.import_module(PUBLIC_ACTIONS[action]).operate(db, None, body)
     check(user, "Please sign in.", 401)
+    import versions
+    versions.track(db,user,action)
     module = action.split(".", 1)[0]
     if module in MODULES:
         if module not in SHARED_MODULES:
             require_owner(user)
         result = importlib.import_module(module).operate(db, user, body)
         identifier = str(result.get("id") or body.get("id") or "")
-        audit(db, user, action, identifier if re.fullmatch("[0-9a-f-]{36}", identifier) else "")
+        if action not in ("versions.list","versions.detail","timesheets.history","timesheets.preview","budgetimport.preview","roster.preview"):
+            audit(db, user, action, identifier if re.fullmatch("[0-9a-f-]{36}", identifier) else "")
         return result
     if action == "invite":
         require_owner(user)
@@ -707,7 +721,8 @@ def main():
         server.surveys_only = args.survey_lan
         server.survey_urls = urls
         server.lan_url = urls[0] if urls and not args.survey_lan else ""
-        print("Oyudent CEO 2.1.0")
+        import versions
+        print("Oyudent CEO",versions.VERSION)
         print("Open on this computer for owner setup:", local)
         if args.survey_lan:
             print("Survey-only Wi-Fi mode. Manage the app via localhost. Keep this window open.")

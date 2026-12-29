@@ -17,6 +17,8 @@ CEO.search=({s,go,t,icon,esc:e,items,modal,close,money,today})=>{
  for(const r of s.forms?.surveys||[])add('forms',r.title,r.status+' · '+r.count,r.id);
  for(const r of s.strategy.goals)add('strategy',r.title,r.progress+'%',r.id);
  for(const r of s.people)add('people',r.name,r.dept,r.id);
+ for(const r of s.hr.records)if(r.active)add('hr',r.name,(r.code||'')+' · '+r.dept,r.person);
+ for(const r of s.timesheets.sheets)add('timesheets',r.name,r.period+' · '+r.status,r.id);
  for(const r of s.mindmap.notes)add('map',r.title,r.done?'✓':'',r.id);
  const box=modal(t('Find a record or action','Бүртгэл, үйлдэл хайх'),`<div class="stack">
  <input type="search" placeholder="${t('Search a budget, person, project or survey…','Төсөв, ажилтан, төсөл эсвэл судалгаа…')}" aria-label="${t('Search','Хайх')}" maxlength="150">

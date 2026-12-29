@@ -26,9 +26,14 @@
     const all = s.payroll.entries;
     const current = today.slice(0, 7);
     if (!month) month = current;
+    const profiles = new Map(s.hr.records.map(r=>[r.person,r]));
     const people = new Map(s.people.map(p => [p.id, p]));
+    for(const r of s.hr.records)if(r.active&&!r.account) people.set(r.person,{...r,id:r.person,manual:true});
+    const sheets = s.timesheets.sheets.filter(r=>r.status==='approved');
+    const viaSheet = sheets.find(r=>r.id===ctx.id);
+    if(viaSheet) month=viaSheet.period;
     for (const row of all) {
-      if (row.manual && !people.has(row.person)) people.set(row.person,
+      if (row.manual && !people.has(row.person) && !profiles.has(row.person)) people.set(row.person,
         {id:row.person, name:row.name, dept:row.dept, manual:true});
     }
     const courses = s.requests.filter(b => ['approved', 'closed'].includes(b.status) &&
@@ -92,6 +97,7 @@
         group.names.push(r.name);
       }
       const periods = [...new Set([month, current, ...all.map(r => r.period)])].sort().reverse();
+      const waiting = sheets.filter(r=>r.period===month && people.has(r.person) && !rows.some(p=>p.person===r.person && (p.timesheetId||p.status==='final')));
       const lockedNet = sum(rows,'net') - sum(drafts,'net');
       surface(`<div class="row">
         <div class="actions"><label>${label.month}<input id="pay-month" type="month" min="1000-01" max="9999-12" value="${month}"></label>
@@ -100,9 +106,12 @@
         <div class="actions"><button id="pay-export"${rows.length ? '' : ' disabled'}>${t('Export CSV','CSV татах')}</button>
         <button class="primary" id="pay-new">+ ${t('Add pay entry','Цалин тооцох')}</button></div>
       </div>
-      <div class="grid3">${card('gross',sum(rows,'gross'), t(`${rows.length} employees including drafts`, `Нийт ${rows.length} ажилтан, ноорог орсон`))}
+      <div class="grid3">${card('gross',sum(rows,'gross'), t(`${rows.length} ${rows.length===1?"employee":"employees"} including drafts`, `Нийт ${rows.length} ажилтан, ноорог орсон`))}
       ${card('deductions',sum(rows,'deductions'),t('All employee deductions','Ажилтнуудын суутгал'))}
       ${card('net',sum(rows,'net'),`${label.final} · ${money(lockedNet)}`)}</div>
+      ${waiting.length?`<section class="panel stack"><h2>${t('Approved hours ready for payroll','Цалинд оруулах баталсан цаг')}</h2>
+        ${waiting.map(r=>`<div class="row"><div><b>${e(r.name)}</b> · ${num(r.hours)} ${t('regular','энгийн')} + ${num(r.overtime)} ${t('OT','илүү цаг')}</div>
+        <button class="small" data-sheet-pay="${e(r.id)}">${t('Use hours','Цаг ашиглах')}</button></div>`).join('')}</section>`:''}
       <section class="panel stack">
         <div class="row"><h2>${t('Pay register','Цалингийн бүртгэл')}</h2>
         <div class="actions"><span class="chip">${label.draft} · ${drafts.length}</span>
@@ -141,6 +150,7 @@
       q('#pay-month').onchange = chooseMonth;
       q('#pay-quick')?.addEventListener('change', chooseMonth);
       q('#pay-export').onclick = () => exportMonth(rows);
+      for(const button of root.querySelectorAll('[data-sheet-pay]'))button.onclick=()=>useSheet(waiting.find(r=>r.id===button.dataset.sheetPay));
       q('#pay-new').onclick = () => editor();
       for (const button of root.querySelectorAll('[data-open-pay]')) {
         button.onclick = () => slip(rows.find(r => r.id === button.dataset.openPay));
@@ -169,6 +179,7 @@
           ${r.allocations.length ? `<div><h3>${label.allocation}</h3>
             ${r.allocations.map(a => line(e(a.title),`${num(a.hours)} ${t('h','ц')} · ${money(a.cost)}`)).join('')}
             <small class="muted">${allocationHint}</small></div>` : ''}
+          ${r.timesheetId?`<small class="good">${t('Approved timesheet','Баталсан цаг')} · ${e(r.timesheetId.slice(0,8))} · v${r.timesheetRev}</small>`:''}
           ${r.notes ? `<div><b>${label.notes}</b><div class="pay-note">${e(r.notes)}</div></div>` : ''}
           <small class="muted">${label.status} · ${label[r.status]} · ${ctx.date(r.updatedAt)} · ${e(r.id.slice(0,8))}</small>
         </article>`);
@@ -208,8 +219,28 @@
       q('#pay-lock').onclick = () => confirmAction(true);
     }
 
-    function editor(existing) {
-      const record = existing || {mode:'monthly'};
+    async function useSheet(sheet) {
+      const existing = all.find(r=>r.person===sheet.person && r.period===sheet.period);
+      if(existing?.status==='final'||existing?.timesheetId) return slip(existing);
+      if(!existing&&!people.has(sheet.person))return toast(t('Employee is inactive.','Ажилтан идэвхгүй байна.'));
+      try{
+        const {versions}=await ctx.api({action:'timesheets.history',id:sheet.id});
+        if(!root.isConnected)return;
+        const grouped=new Map();
+        for(const row of versions[0].rows)if(row.hours && courses.some(c=>c.id===row.budgetId))
+          grouped.set(row.budgetId,(grouped.get(row.budgetId)||0)+cents(row.hours));
+        const allocations=[...grouped].map(([budgetId,h])=>({budgetId,hours:h/100}));
+        if(existing&&!confirm(t('Replace draft hours and course allocations with the approved timesheet? Review before saving.','Ноорог дахь цаг, хуваарилалтыг баталсан цагаар солих уу?')))return slip(existing);
+        month=sheet.period;
+        editor(existing,{...sheet,allocations});
+      }catch(err){toast(err.message)}
+    }
+    function editor(existing,sheet) {
+      const profile = profiles.get(sheet?.person);
+      const seed = profile?.rate ? {mode:profile.mode,rate:profile.rate,scheduled:profile.scheduled,overtimeRate:profile.overtimeRate} : {mode:'monthly'};
+      const record = {...(existing||seed)};
+      if(sheet)Object.assign(record,{hours:sheet.hours,overtime:sheet.overtime,allocations:sheet.allocations,timesheetId:sheet.id});
+      const linked=record.timesheetId;
       const eligible = [...people.values()].filter(p => !all.some(r => r.period === month && r.person === p.id));
       const monthly = record.mode === 'monthly';
       function field(k, caption=label[k], initial=record[k] ?? 0, required=false) {
@@ -233,6 +264,7 @@
           <section class="panel stack">
             <div class="row"><h2>${existing ? t('Edit draft','Ноорог засах') : t('New pay entry','Цалин тооцох')}</h2>
             <button type="button" class="small" id="pay-copy" hidden>${t('Use previous rates','Өмнөх тариф ашиглах')}</button></div>
+            ${linked?`<div class="hr-note">${t('Approved hours linked. Check rates, course allocations and deductions.','Цагийн бүртгэл холбогдсон. Тариф, хуваарилалт болон суутгалыг шалгана уу.')}</div>`:''}
             ${existing ? `<b>${e(existing.name)} · ${e(existing.dept)}</b>` :
               `<label>${label.person}<select required name="person">
               ${eligible.length ? option('', t('Select employee','Ажилтан сонгох'),true) : ''}
@@ -269,11 +301,18 @@
         </form>`);
       const form = q('#pay-form');
       const inp = name => form.elements.namedItem(name);
+      if(sheet&&!existing){inp('person').value=sheet.person;inp('person').disabled=true}
+      if(linked){inp('hours').readOnly=true;inp('overtime').readOnly=true}
       const copy = q('#pay-copy');
       let previous = null;
       function workerChanged() {
         if (existing) return;
         const manual = inp('person').value === 'manual';
+        if(!linked){
+          const p = profiles.get(inp('person').value);
+          for(const k of ['rate','scheduled','overtimeRate','mode'])inp(k).value=p?.[k]||(k==='mode'?'monthly':k==='overtimeRate'?0:'');
+          modeChanged();
+        }
         q('#pay-manual').hidden = !manual;
         inp('worker').disabled = inp('dept').disabled = !manual;
         previous = all.find(r => r.person === inp('person').value && r.period < month);
@@ -292,7 +331,7 @@
       }
       function read() {
         const person = existing ? existing.person : inp('person').value;
-        const values = {person: person === 'manual' ? '' : person, period:month, mode:inp('mode').value,
+        const values = {timesheetId:linked||'',person: person === 'manual' ? '' : person, period:month, mode:inp('mode').value,
           notes:inp('notes').value, allocations:[]};
         if (person === 'manual') Object.assign(values, {name:inp('worker').value,dept:inp('dept').value});
         for (const key of ['rate','scheduled','hours','overtime','overtimeRate','bonus','tax','insurance','other']) {
@@ -392,5 +431,13 @@
       };
     }
     register();
+    if(viaSheet)useSheet(viaSheet);
+    else if(people.has(ctx.id)){
+      const prior=all.find(p=>p.period===month&&p.person===ctx.id);
+      const approved=sheets.find(r=>r.period===month&&r.person===ctx.id);
+      if(prior)slip(prior);
+      else if(approved)useSheet(approved);
+      else{editor();q('[name=person]').value=ctx.id;q('[name=person]').dispatchEvent(new Event('change',{bubbles:true}))}
+    }
   };
 })();
