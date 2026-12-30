@@ -82,11 +82,74 @@ def populate(db):
         for e in budget["expenses"]:
             db.execute("INSERT INTO expenses VALUES (?,?,NULL,NULL)",(e["id"],bid))
         budgets.append(budget)
-    import versions, hr, timesheets, staffwork
+    import versions, hr, timesheets, staffwork, monthly
     versions.track(db,people[0],"demo")
     versions.baseline(db)
-    for module in (strategy, payroll, feedback, executive, workflow, forms, hr, timesheets, staffwork):
+    for module in (strategy, hr, payroll, feedback, executive, workflow, forms, timesheets, staffwork, monthly):
         module.seed(db,people,budgets)
+    # Give each app its own example. These rows exist only in the disposable demo.
+    import agents, coursebudget, social
+    ceo, trainer, sales, editor = people[:4]
+    project = workflow.operate(db, ceo, dict(action="workflow.start", title="Showroom refresh",
+        owner=sales["id"], dept=sales["dept"], due=str(day+dt.timedelta(days=10))))
+    task = workflow.operate(db, ceo, dict(action="workflow.task", project=project["id"],
+        owner=sales["id"], title="Set up the scanner station", due=str(day+dt.timedelta(days=4)),
+        checklist=["Choose a desk", "Prepare display models", "Test the demo laptop"]))
+    workflow.operate(db, ceo, dict(action="workflow.toggle", step=0, **task))
+    course = workflow.operate(db, ceo, dict(action="workflow.start", title="Digital impressions workshop",
+        kind="course", starter="en", dept=trainer["dept"], owner=trainer["id"], due=str(day)))
+    tasks = [t for t in workflow.state(db,ceo)["tasks"] if t["project"] == course["id"]]
+    for task,checked in zip(tasks,(3,2,1,0)):
+        saved = workflow.operate(db, ceo, dict(action="workflow.task", id=task["id"], rev=task["rev"],
+            title=task["title"], owner=trainer["id"]))
+        for step in range(checked):
+            saved = workflow.operate(db, ceo, dict(action="workflow.toggle", step=step, **saved))
+    coursebudget.operate(db, ceo, dict(action="coursebudget.save", id=course["id"], rev=0,
+        income=3600000, received=2900000, lines=[
+            dict(title="Instructor",cost=1200000,paid=800000),dict(title="Materials",cost=600000,paid=600000),
+            dict(title="Meals",cost=300000,paid=0)]))
+    post = social.operate(db, ceo, dict(action="social.save", title="Workshop highlights", rev=0,
+        brand="Oyudent LLC", format="Carousel", channel="Facebook", date=str(day), time="17:30",
+        owner=editor["id"], project=course["id"], caption="What would you like to practice at our next workshop?"))
+    social.operate(db, ceo, dict(action="social.transition", id=post["id"], rev=post["rev"], status="review"))
+    # Fictional agreements, a local event and a completed report for the inbox.
+    import travel, recap
+    for role, name in (("teacher", "Demo instructor"), ("staff", "Demo coordinator")):
+        travel.operate(db,ceo,dict(action="travel.save", rev=0, course=course["id"],
+            role=role, name=name, company="Oyudent LLC", host="Example training centre",
+            location="Seoul, Korea", start=str(day-dt.timedelta(days=1)), end=str(day+dt.timedelta(days=1)),
+            recipient="Training director", reportDue=str(day+dt.timedelta(days=6)),
+            fee=1200000 if role=="teacher" else 0, airfare="company", lodging="host", allowance="company"))
+    event = workflow.operate(db,ceo,dict(action="workflow.start",kind="event",title="Scanner open day",
+        due=str(day-dt.timedelta(days=1)), venue="Ulaanbaatar showroom", eventType="Open day",
+        capacity=30, dept=sales["dept"],owner=sales["id"],starter="en"))
+    coursebudget.operate(db,ceo,dict(action="coursebudget.save",id=event["id"],rev=0,income=0,
+        received=0,lines=[dict(title="Refreshments",cost=250000,paid=210000),dict(title="Displays",cost=90000,paid=90000)]))
+    recap.operate(db,ceo,dict(action="recap.save",plan=event["id"],rev=0,status="ready",recipient="Sales manager",
+        date=str(day-dt.timedelta(days=1)),location="Ulaanbaatar showroom",attendance=26,
+        outcomes="Six clinics requested a hands-on demonstration.",lessons="Allow extra time for individual scans.",
+        followup="Schedule the six demonstrations.",owner=sales["name"],deadline=str(day+dt.timedelta(days=5))))
+    # Only Demo shows fictional confirmed bank transactions.
+    import bank
+    last = day.replace(day=1) - dt.timedelta(days=1)
+    bank.operate(db,ceo,dict(action="bank.confirm",confirmed=True,rows=[
+        dict(kind="manual",direction="out",category=category,amount=amount,date=str(date),
+             payee=payee,detail=detail,company="Oyudent LLC",reference="DEMO-"+str(n))
+        for n,(date,payee,detail,category,amount) in enumerate([
+            (day,"Example Space","Showroom rent","rent",750000),
+            (day,"Example Dental","Demo supplies","supplies",380000),
+            (day,"Example Dental","Practice models","supplies",125000),
+            (day,"Example Catering","Training lunch","meals",185000),
+            (day,"Example Express","Courier","transport",45000),
+            (last,"Example Space","Showroom rent","rent",720000),
+            (last,"Example Dental","Training supplies","supplies",480000),
+            (last,"Example Utility","Electricity","utilities",120000)])]))
+    # A complete example is available on first opening Connect & report in Demo.
+    job = agents.operate(db, ceo, dict(action="agents.connect", first="courses",
+                                      second="finance", lang="en"))["connection"]
+    for _ in range(3):
+        job = agents.operate(db, ceo, dict(action="agents.advance", id=job["id"],
+                                          rev=job["rev"]))["connection"]
     token=secrets.token_urlsafe(32)
     db.execute("INSERT INTO sessions VALUES(?,?,?)",(srv.digest(token),people[0]["id"],int(time.time())+srv.SESSION_SECONDS))
     return token

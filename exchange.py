@@ -385,7 +385,8 @@ def _write(db,user,team,base,kind,key,r,old,attached):
             if srv.obj(line).get("budgetId"):
                 check(uid(line,"budgetId") in base["budget"],"Budget was not in the team file.")
         timesheets.operate(db,actor,dict(action="timesheets.submit",person=pid,period=r["period"],
-                          rows=r.get("rows"),rev=old["rev"] if old else 0),new_id=key)
+                          rows=r.get("rows"),otherBranchDays=r.get("otherBranchDays"),
+                          rev=old["rev"] if old else 0),new_id=key)
     elif kind=="leave":
         check(not old and r.get("status")=="pending","Only new leave requests may be imported.",409)
         hr._leave(db,actor,dict(r,action="hr.request"),new_id=key)

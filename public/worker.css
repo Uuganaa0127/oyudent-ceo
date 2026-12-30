@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+:root{--ink:#ecf4ff;--muted:#adbbd3;--teal:#6deed7;--card:#111c30;--line:#2a3a53;color:var(--ink);color-scheme:dark;background:#080f20;font:15px/1.5 system-ui,-apple-system,sans-serif}
+body,h1,h2,p,h3{margin:0}
+body{min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#132e48,transparent 48%);padding-bottom:48px}
+header,main{max-width:880px;margin:auto;padding:20px}
+header{border-bottom:1px solid var(--line)}
+header strong span:first-of-type,small{color:var(--teal)}
+button,input,textarea,select{font:inherit;color:inherit;border-radius:10px;border:1px solid #354762;padding:10px 13px;background:#0b1425;min-width:0;max-width:100%}
+input,select,textarea{width:100%;font-size:16px}
+button{background:#182a40;cursor:pointer;font-weight:600}
+button:hover,button:focus-visible{border-color:var(--teal)}
+button.primary{color:#051c22;background:var(--teal);border-color:var(--teal)}
+button.danger{color:#ff9eac}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+label{display:grid;gap:5px;font-size:14px;font-weight:550}
+.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row{justify-content:space-between}
+.stack,.grid2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel,dialog{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3vw,24px);color:var(--ink)}
+.login{max-width:440px;margin:8vh auto 0;gap:20px}.login small{letter-spacing:2px}
+#code{font-variant-numeric:tabular-nums;letter-spacing:2px}
+#code[type=password]{text-align:center;letter-spacing:.5em;padding-left:calc(13px + .5em);font-size:22px}
+.login :is(input,button):focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.login button{min-height:48px}
+.sheet{border-top:1px solid var(--line);padding-top:16px}.sheet>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+h1{font-size:26px;line-height:1.22}h2{font-size:19px}p,.muted{color:var(--muted)}
+dialog{width:min(91vw,650px);max-height:86vh}dialog::backdrop{background:#030713aa;backdrop-filter:blur(4px)}
+.inner{margin-top:16px}
+#notification{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 18px;max-width:90vw;border-radius:12px;color:#091426;background:#d5e9ff;z-index:20;box-shadow:0 6px 22px #0004}
+@media(max-width:520px){body{font-size:14px}main,header{padding:14px}.actions{gap:5px}button{padding:10px}.grid2{grid-template-columns:minmax(0,1fr)}}

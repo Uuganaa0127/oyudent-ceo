@@ -14,3 +14,58 @@
 .manager-guide{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:10px clamp(15px,3vw,42px);background:color-mix(in srgb,var(--teal) 7%,var(--paper));border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 .manager-guide b{color:var(--teal)}
 .mgr-entry{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}.mgr-entry .grid2{gap:10px}
+.hr-with-company{grid-template-columns:1.65fr repeat(3,minmax(0,1fr))}
+.hr-grid td small{display:block;color:var(--muted)}
+.hr-grid td:nth-child(2){overflow-wrap:anywhere;min-width:115px}
+.hr-empty{display:flex;align-items:center;gap:16px;border-radius:12px;background:var(--paper);padding:20px}
+.hr-empty>.ico{width:30px;height:30px;color:var(--teal)}
+.hr-empty div{flex:1}.hr-empty p{margin-top:5px}
+.hr-extra{padding-top:12px;border-top:1px solid var(--line)}
+.hr-extra summary{color:var(--teal)}
+.hr-withholding{display:grid;gap:9px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--teal) 5%,var(--card,#fff))}
+.hr-withholding .hr-withhold{flex-direction:row;align-items:center;gap:9px;cursor:pointer;font-size:14px;color:var(--ink)}
+.hr-withhold input[type=checkbox]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--teal)}
+.hr-withholding .grid2{margin-top:2px;align-items:end;gap:12px}
+.hr-withholding .grid2:has(label[hidden]){grid-template-columns:minmax(0,1fr)}
+.hr-withholding [hidden]{display:none!important}
+.hr-withholding small{line-height:1.5}
+.hr-advance{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
+.hr-advance span,.hr-pay-example{font-variant-numeric:tabular-nums;color:var(--teal)}
+.hr-pay-example{border-left:2px solid var(--teal);padding-left:9px}
+.hr-bank{display:grid;gap:10px;min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:12px;
+ background:color-mix(in srgb,var(--teal) 4%,var(--card,#fff));overflow-wrap:anywhere}
+.hr-bank .grid2{gap:12px;align-items:end}
+.hr-bank-detail{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;align-items:center}
+.hr-bank-detail small{display:block;margin-bottom:4px}
+.hr-bank [data-bank-number],.hr-bank input[name=bankAccount]{font-family:var(--cy-mono,monospace);letter-spacing:.03em}
+.hr-bank .hr-bank-remove{flex-direction:row;align-items:center;gap:8px;min-height:28px;cursor:pointer}
+.hr-bank-remove input{margin:0;width:16px;height:16px}
+.hr-bank input:disabled{opacity:.55}
+@media(max-width:560px){.hr-bank-detail{grid-template-columns:minmax(0,1fr)}.hr-bank-detail button{justify-self:start}}
+@media print{.hr-bank{display:none!important}}
+.hr-save{border-top:1px solid var(--line);padding-top:16px}
+.hr-save button{flex:1 1 auto}
+@media(max-width:1050px){.hr-with-company{grid-template-columns:repeat(2,minmax(0,1fr))}.hr-with-company input{grid-column:auto}}
+@media(max-width:560px){.hr-with-company{grid-template-columns:minmax(0,1fr)}.hr-empty{align-items:start;flex-direction:column}.hr-save button{width:100%}}
+.salary-employees>.panel{container-type:inline-size}
+.salary-employees .staff-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(245px,1fr);gap:10px}
+.salary-employees .staff-row{display:grid;grid-template-columns:1.8fr 1fr 1.15fr .9fr 1fr 1.15fr auto;gap:14px;align-items:center;padding:14px 0;font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line)}
+.staff-row>*{min-width:0;overflow-wrap:anywhere}
+.staff-row small{display:block;font-size:12px;font-weight:400;line-height:1.5;color:var(--muted)}
+.salary-employees .staff-row .ghost{display:block;text-align:left;padding:4px 0;line-height:1.5;font-size:13px}
+.salary-employees .staff-row .ghost:hover b{text-decoration:underline;text-underline-offset:3px}
+.staff-row [data-person] b{color:var(--ink);font-size:15px}
+.staff-row [data-edit-bank] b{font-family:var(--cy-mono,monospace)}
+@container (max-width:900px){
+ .salary-employees .staff-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+ .staff-row [data-person]{grid-column:span 2}
+ .staff-row [data-edit-pay]{grid-column:3;grid-row:1;justify-self:end}
+ .staff-row [data-edit-bank]{grid-column:span 2}
+}
+@container (max-width:560px){
+ .salary-employees .staff-filters{grid-template-columns:minmax(0,1fr)}
+ .salary-employees .staff-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-row [data-edit-pay]{grid-column:auto;grid-row:auto}
+ .staff-row [data-edit-bank]{grid-column:auto}
+}
+@media print{.salary-employees [data-edit-bank]{display:none!important}}

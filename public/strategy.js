@@ -286,8 +286,63 @@
     showWeek(st.week);
   };
 
+  // In local mode the HR register is the organization, independent of login accounts.
+  function localDirectory({root, s, esc: e, go, today, t, icon}) {
+    const normalize = text => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+    const staff = s.hr.records.filter(p => p.active).sort((a,b) => a.name.localeCompare(b.name));
+    const pending = new Map();
+    for (const item of s.monthly.items) {
+      if (item.person && !item.salaryAdvance && !item.done && item.period === today.slice(0,7))
+        pending.set(item.person, (pending.get(item.person) || 0) + 1);
+    }
+    function groups(rows, field) {
+      const map = new Map();
+      for (const row of rows) {
+        const key = normalize(row[field] || '');
+        if (!map.has(key)) map.set(key, {name: row[field], members: []});
+        map.get(key).members.push(row);
+      }
+      return [...map.values()].sort((a,b) => (a.name || '').localeCompare(b.name || ''));
+    }
+    const row = p => `<div class="st-employee" data-person="${e(p.person)}">
+      <button class="ghost" data-view="hr" aria-label="${t('Employee profile','Ажилтны мэдээлэл')} · ${e(p.name)}">
+        <span class="st-avatar">${e(initials(p.name))}</span><span>${e(p.name)}
+        <small class="muted">${e([p.title,p.code].filter(Boolean).join(' · '))}</small></span></button>
+      <div class="actions"><button class="small" data-view="monthly">${t('Monthly tasks','Сарын ажлууд')}
+        ${pending.has(p.person) ? `<span class="chip" title="${t('Open this month','Энэ сард дуусаагүй')}">${pending.get(p.person)}</span>` : ''}</button>
+        <button class="small" data-view="payroll">${t('Payroll','Цалин')}</button></div></div>`;
+    root.innerHTML = `<div class="stack st-wrap st-local">
+      <div class="row"><div><h1>${t('People & org chart','Ажилтнууд, бүтэц')}</h1>
+        <p class="muted">${t('Active employees','Идэвхтэй ажилтан')} · ${staff.length}</p></div>
+        <button class="primary" data-view="hr">${icon('plus')}${t('Add employee','Ажилтан нэмэх')}</button></div>
+      <input type="search" ${staff.length?'':'hidden'} aria-label="${t('Search people','Ажилтан хайх')}"
+        placeholder="${t('Search by name, code, company or department','Нэр, код, компани эсвэл хэлтсээр хайх')}">
+      <div class="stack" data-groups></div></div>`;
+    const search = root.querySelector('input');
+    function draw() {
+      const q = normalize(search.value);
+      const matches = staff.filter(p => normalize([p.company,p.dept,p.name,p.title,p.code].join(' ')).includes(q));
+      root.querySelector('[data-groups]').innerHTML = groups(matches, 'company').map(company =>
+        `<section class="panel"><div class="actions">${icon('people')}
+          <h2>${e(company.name || t('No company assigned','Компани сонгоогүй'))}</h2>
+          <span class="chip good">${company.members.length}</span></div>
+          ${groups(company.members, 'dept').map(team =>
+            `<details open><summary>${e(team.name || t('No department','Хэлтэсгүй'))} · ${team.members.length}</summary>
+              ${team.members.map(row).join('')}</details>`).join('')}</section>`).join('') ||
+        `<p class="panel muted">${staff.length ? t('No matching employees.','Ажилтан олдсонгүй.') :
+          t('Add an employee to see their company and department here.','Ажилтан нэмэхэд түүний компани, хэлтэс энд харагдана.')}</p>`;
+    }
+    search.oninput = draw;
+    root.querySelector('.st-local').onclick = ev => {
+      const button = ev.target.closest('[data-view]');
+      if (button) go(button.dataset.view, button.closest('[data-person]')?.dataset.person || 'new');
+    };
+    draw();
+  }
+
   const directory = {user: '', selected: '', chart: true, query: '', collapsed: new Set()};
   pages.people = c => {
+    if (c.s.personal) return localDirectory(c);
     const {root, t, esc: e, date, go} = c;
     const {st, me, admin, people, person, peopleOptions, avatar, text, note, edit} = tools(c);
     if (directory.user !== me) {

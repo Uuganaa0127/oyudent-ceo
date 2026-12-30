@@ -3,6 +3,7 @@ window.CEO={pages:{}};
 (()=>{
  const $=x=>document.querySelector(x),app=$('#app'),dialog=$('#modal');
  let s,seq=0,mn=false,navID='',route='',timer,authMode='';
+ let writes=0,writeSeq=0,loading=false,view={};
  try{mn=localStorage.getItem('oyudent-lang')==='mn'}catch{}
  let night=true;
  try{night=localStorage.getItem('oyudent-theme')!=='day'}catch{}
@@ -22,7 +23,24 @@ window.CEO={pages:{}};
    return day.toLocaleDateString('en-GB',{day:'numeric',month:full?'long':'short',year:'numeric',timeZone:'Asia/Ulaanbaatar'});
  };
  const paths={
+ computers:'M3 4h18v13H3zM12 17v4m-4 0h8',
+ command:'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 8l4 4-4 4m6 0h4',
+ bell:'M18 10a6 6 0 0 0-12 0c0 5-2.5 5.2-2.5 7h17c0-1.8-2.5-2-2.5-7ZM10 20q2 2.5 4 0M12 4V2',
+ edit:'m15 5 4 4M4 20l4-1L21 6l-4-4L4 15zM13 20h8',
+ trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7',
+ home:'M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9',
+ yearplan:'M2 9l10-5 10 5-10 5-10-5 M6 11v6q6 5 12 0v-6 M22 9v8',
+ course:'M4 3h16v13H4zM8 20l4-4 4 4 M8 12v-2m4 2V7m4 5V9',
+ assignments:'M4 6l2 2 4-5 M13 6h7 M4 14l2 2 4-5 M13 14h7M13 19h7',
+ agents:'M12 2v4m-3-4h6 M4 9a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 11v4m20-4v4M9 11v2m6-2v2m-5 3h4',
+ social:'M3 10V8l16-5v14L3 12v-2ZM6 13l2 7h4l-2-6M22 8v4',
+ compass:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M16 8l-2.7 5.3L8 16l2.7-5.3Z',
+ portfolio:'M3 6h6l2 2h10v11H3z M3 9v-5h7l2 2h7v2 M7 13h6',
+ diagonal:'M6 18 18 6 M7 6h11v11',
+ focus:'M4 9V5h5m6 0h5v4m0 6v4h-5m-6 0H4v-4 M9 12l2 2 4-4',
+
  exchange:'M3 7h17l-5-5M21 17H4l5 5',
+ monthly:'M7 3v4m10-4v4M3 10h18M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1 M8 15l3 3 5-5',
  staffwork:'M4 5h16v16H4zM9 3v4m6-4v4M4 10h16M9 15l2 2 4-4',
 
  hr:'M6 4H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 2h6v4H9zM11 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 17c0-4 8-4 8 0m2-6h4m-4 4h3',
@@ -81,28 +99,67 @@ window.CEO={pages:{}};
    dialog.setAttribute('aria-labelledby','heading');dialog.querySelector('h2').textContent=title;
    dialog.querySelector('button').onclick=close;dialog.showModal();return dialog.querySelector('.dialogbody');
  }
+ // Background lookups and device control do not write shared records. A real
+ // edit must use the revision the operator saw, never the latest poll result.
+ const readOnly=new Set(['setup','join','login','logout','agents.models','agents.connection','agents.connections',
+   'hr.bankDetails','time_requests.detail','versions.list','versions.detail','monthly.period','timesheets.history',
+   'forms.results','workflow.docx','travel.docx','travel.print','executive.export','payroll.attendancePreview']);
+ function sharedEdit(action){
+   return !readOnly.has(action)&&!action.endsWith('.preview')&&!/^(backup|computers|link|workers|ollama)\./.test(action);
+ }
  async function api(body){
+   if(!body)return request();
+   writes++;writeSeq++;
+   try{return await request(body)}finally{writes--}
+ }
+ async function request(body){
+   const snapshot=s;
    const url=body?(['exchange.accept','exchange.preview','exchange.apply'].includes(body.action)?'/api/transfer':'/api/action'):'/api/state';
-   const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+   const headers={'Content-Type':'application/json'};
+   if(body&&isLive()&&sharedEdit(body.action))headers['X-Oyudent-Revision']=String(snapshot.workspaceRev);
+   const r=await fetch(url,body?{method:'POST',headers,body:JSON.stringify(body)}:{cache:'no-store'});
    const data=await r.json();
    if(!r.ok||data.error){
-     if(r.status===401&&s?.user){close();s=null;refresh()}
+     if(r.status===401&&data.linkExpired){close();s=null;CEO.unsaved=null;location.replace('/')}
+     else if(r.status===401&&s?.user){close();s=null;refresh()}
+     else if(r.status===409&&snapshot===s&&isLive()&&data.error?.startsWith('Another computer saved changes.')){
+       syncStatus('pending');
+       throw Error(t(data.error,'Өөр компьютер дээр өөрчлөлт хадгалсан байна. Засвараа хуулж аваад хуудсаа шинэчилж, харьцуулсны дараа хадгална уу.'));
+     }
      throw Error(data.error||t('Request failed','Хүсэлт амжилтгүй'))
    }
+   const revision=r.headers.get('X-Oyudent-Revision');
+   if(body&&snapshot===s&&s?.live&&/^\d+\/\d+$/.test(revision)){
+     const [prior,next]=revision.split('/').map(Number);
+     if(prior===s.workspaceRev&&Number.isSafeInteger(next)&&next>=prior)s.workspaceRev=next;
+   }
+   if(!body)CEO.payPolicy?.restore(data);
+   else if(CEO.payPolicy?.saved(s,body,data)===false)toast(t('Amounts saved. Browser storage unavailable for extra settings.','Дүн хадгалагдсан ч нэмэлт тохиргоог хөтөч дээр хадгалж чадсангүй.'));
    return data;
  }
  async function act(body){try{const res=await api(body);if(['setup','join','login','logout'].includes(body.action)){try{localStorage.setItem('oyudent-relogin',String(Date.now()))}catch{}}await refresh();return res}catch(err){toast(err.message);throw err}}
  function go(page,id=''){
+   // Older shortcuts may still contain a course ID under the legacy project route.
+   if(id&&['projects','coursework','coursebudget','coursetasks'].includes(page)){
+     const p=s?.workflow?.projects?.find(p=>p.id===id);
+     if(page==='projects'&&p?.courseDate)page='coursework';
+     if(p?.isEvent||page==='coursebudget'&&s?.requests?.some(b=>b.id===id&&b.plan.kind==='event'))
+       page=({coursework:'eventwork',coursebudget:'eventbudget',coursetasks:'eventtasks'})[page]||page;
+   }
+   if(CEO.beforeLeave&&!CEO.beforeLeave())return;
+   CEO.beforeLeave=null;
    close();navID=id;route=page==='requests'?'budget':page;
-   if(location.hash!=='#'+route)history.pushState({navID},'','#'+route);
+   if(location.hash!=='#'+route || history.state?.navID!==navID)history.pushState({navID},'','#'+route);
    window.scrollTo(0,0);refresh();
  }
- window.onpopstate=()=>{close();route=location.hash.slice(1);navID=history.state?.navID||'';refresh()};
+ window.onpopstate=()=>{
+   if(CEO.beforeLeave&&!CEO.beforeLeave()){history.pushState(null,'','#'+route);return}
+   CEO.beforeLeave=null;close();route=location.hash.slice(1);navID=history.state?.navID||'';refresh()};
  function lang(){
    return '<button class="lang small" id="lang" aria-label="English / Монгол"><span class="'+(!mn?'on':'')+'">EN</span><span class="'+(mn?'on':'')+'">МН</span></button>';
  }
  function bindLang(){
-   $('#lang').onclick=()=>{mn=!mn;try{localStorage.setItem('oyudent-lang',mn?'mn':'en')}catch{}render()};
+   $('#lang').onclick=()=>{if(CEO.beforeLeave&&!CEO.beforeLeave())return;mn=!mn;try{localStorage.setItem('oyudent-lang',mn?'mn':'en')}catch{}render()};
  }
  function login(){
    const manager=s.manager;
@@ -128,65 +185,58 @@ window.CEO={pages:{}};
      try{authMode='';await act({action:mode,...Object.fromEntries(new FormData(ev.target))})}catch{}finally{button.disabled=false}
    }
  }
- function render(){
+ function render(restore={}){
+   view=restore;view.shownDate=today();
+   CEO.detachMap?.();
    document.documentElement.lang=mn?'mn':'en';
+   if(!s?.user||CEO.workspaceOwner!==s.user.id||!s.user.admin)CEO.clearAttendance?.();
    if(!s?.user)return login();
    const admin=s.user.admin,manager=s.manager;
-   const exchange=['exchange',t('Manager files','Менежерийн файл'),true];
-   const planner=['staffwork',t('Staff planner','Ажлын төлөвлөгөө'),true];
-   const groups=manager?[
-     [t('Local workspace','Дотоод ажлын орчин'),[exchange]],
-     ...(s.exchange?.team?[
-       [t('Team','Баг'),[['hr',t('Employees','Ажилтны бүртгэл')],planner,['timesheets',t('Timesheets','Цагийн бүртгэл')]]],
-       [t('Budget','Төсөв'),[['budget',t('Budgets & spending','Төсөв, зарцуулалт')],['budgetimport',t('New budget','Шинэ төсөв')]]]
-     ]:[])
-   ]:[
-    [t('Workspace','Ажлын орчин'),[['map',t('Command map','Удирдлагын зураглал')],['overview',t('Overview','Тойм')],['strategy',t('Strategy & goals','Стратеги, зорилго')],['weekly',t('Weekly forecasts','7 хоногийн төлөв')],['reviews',t('Decisions & reviews','Шийдвэр, үнэлгээ'),true]]],
-    [t('Execution','Гүйцэтгэл'),[['proposals',t('Proposals','Төслийн санал')],['projects',t('Projects','Төслүүд')],['meetings',t('Meetings','Хурал')],['agreements',t('Agreements','Гэрээ')]]],
-    [t('Finance','Санхүү'),[['budget',t('Budget requests','Төсвийн хүсэлт')],['budgetimport',t('Upload budget','Төсөв оруулах')],['spend',t('Spending & results','Зарцуулалт, үр дүн')],['course',t('Courses & events','Сургалт, арга хэмжээ')],['payroll',t('Payroll','Цалин'),true]]],
-    [t('Organization','Байгууллага'),[exchange,['hr',admin?t('Employees','Ажилтны бүртгэл'):t('My work','Миний ажил')],planner,['timesheets',t('Timesheets','Цагийн бүртгэл')],['people',t('People & org chart','Ажилтнууд, бүтэц')],['teams',t('Departments','Хэлтсүүд'),true],['forms',t('Survey studio','Судалгаа үүсгэх'),true],['feedback',t('Customer feedback','Хэрэглэгчийн санал'),true],['ai',t('Local AI','Дотоод AI'),true],['versions',t('Version history','Хувилбарын түүх'),true]]]
-   ];
-   const items=groups.flatMap(g=>g[1]).filter(m=>!m[2]||admin);
-   if(!items.some(x=>x[0]===route))route=manager?'exchange':'map';
-   const name=items.find(x=>x[0]===route)[1],pending=s.requests.filter(b=>b.status==='pending').length;
+   if(CEO.workspaceOwner!==s.user.id){CEO.workspaceOwner=s.user.id;CEO.salaryMonth='';CEO.currentCourse='';CEO.currentBudget='';CEO.currentEvent='';CEO.currentEventBudget=''}
+   CEO.beforeLeave=null;CEO.unsaved=null;
+   const shell=CEO.suite({s,t,icon,today:today(),esc,lang,night,route,go,date});
+   const {items,name}=shell;
+   route=shell.route;
    const frame=!manager&&['budget','spend','teams'].includes(route);
-   const countProposals=(s.workflow?.proposals||[]).filter(p=>admin&&p.status==='ceo'||p.status==='department'&&p.reviewer===s.user.id).length;
-   const username=esc(s.user.name),initials=esc(s.user.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());
-   const hourQueue=s.timesheets.sheets.filter(r=>r.status===(admin&&!manager?'submitted':'returned')).length;
-   const requests=admin&&!manager?s.hr.leave.filter(r=>r.status==='pending').length:0;
    document.title=name+' · Oyudent '+(manager?t('Manager','Менежер'):'CEO')+' '+s.version;
-   const railScroll=$('.rail nav')?.scrollTop||0;
-   app.innerHTML=`<div class="layout"><button id="shade" aria-label="Close menu"></button><aside class="rail">
-    ${logo()}<div class="hr-version">v${esc(s.version)} · ${manager?t('LOCAL ONLY','ДОТООД') :s.demo?'DEMO':s.surveyOnly?'SURVEY LAN':s.lan?'OFFICE LAN':'OYUDENT'}</div><nav>${groups.map(([title,links])=>`<div class="sectionlabel">${title}</div>`+links.filter(item=>!item[2]||admin).map(([key,label])=>
-      `<button class="navitem ${key===route?'active':''}" data-route="${key}" ${key===route?'aria-current="page"':''}>${icon(key)}${label}${key==='timesheets'&&hourQueue?'<b>'+hourQueue+'</b>':key==='hr'&&requests?'<b>'+requests+'</b>':key==='budget'&&pending?'<b>'+pending+'</b>':key==='proposals'&&countProposals?'<b>'+countProposals+'</b>':''}</button>`).join('')).join('')}</nav>
-    <footer><span class="avatar">${initials}</span><div><b>${username}</b><small>${manager?t('Manager','Менежер'):admin?t('Chief executive','Гүйцэтгэх захирал'):esc(s.user.dept)}</small></div>
-    ${s.demo?'':'<button id="logout" title="'+t('Sign out','Гарах')+'" class="ghost small">'+icon('logout')+'</button>'}</footer></aside>
-    <div class="work"><header class="topbar"><div class="actions"><button class="ghost small" id="mobile" aria-label="Menu">${icon('menu')}</button>
-    <b>${name}</b>${manager?'<span class="demotag">'+t('Manager','Менежер')+'</span>':s.demo?'<span class="demotag">'+t('Demo','Туршилт')+'</span>':''}</div>
-    <div class="actions"><button class="small" id="finder" aria-label="${t('Search','Хайх')}" title="Ctrl / ⌘ + K">${icon('search')}<span>${t('Find','Хайх')}</span><kbd>⌘ K</kbd></button><span class="day">${icon('calendar')}${date(today(),true)}</span><button class="small ghost" title="${t('Refresh','Шинэчлэх')}" id="refresh">${icon('refresh')}</button><button class="small ghost" id="theme" title="${t('Switch theme','Өнгө солих')}">${icon(night?'sun':'moon')}</button>${lang()}</div></header>
-    <main id="content" class="${frame?'frame':route==='map'?'space mapspace':'space'}"></main></div></div>`;
+   app.innerHTML=shell.html;
+   if(isLive())syncStatus('ready');
+   document.querySelectorAll('#app [data-route]').forEach(b=>b.onclick=()=>go(b.dataset.route,b.dataset.linkId||''));
+   shell.bind({modal,close});
    bindLang();
-   $('.rail nav').scrollTop=railScroll;
    if(manager)$('#finder').remove();else $('#finder').onclick=()=>CEO.search({s,go,t,icon,esc,items,modal,close,money,today:today()});
    $('#theme').onclick=()=>{
      night=!night;document.documentElement.classList.toggle('night',night);
      $('#theme').innerHTML=icon(night?'sun':'moon');
-     document.querySelector('.frame iframe')?.contentDocument?.documentElement.classList.toggle('night',night);
+     document.querySelector('.frame iframe,.cb-linked iframe')?.contentDocument?.documentElement.classList.toggle('night',night);
      try{localStorage.setItem('oyudent-theme',night?'night':'day')}catch{}
    };
-   $('#mobile').onclick=()=>$('.layout').classList.add('expanded');
-   $('#shade').onclick=()=>$('.layout').classList.remove('expanded');
-   document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>go(b.dataset.route));
-   if($('#logout'))$('#logout').onclick=async()=>{try{route='map';authMode='';navID='';await act({action:'logout'});history.replaceState(null,'',location.pathname)}catch{}};
-   $('#refresh').onclick=()=>refresh();
+   if($('#logout'))$('#logout').onclick=async()=>{if(CEO.beforeLeave&&!CEO.beforeLeave())return;try{route='home';authMode='';navID='';await act({action:'logout'});history.replaceState(null,'',location.pathname)}catch{}};
+   if($('#link-exit'))$('#link-exit').onclick=async()=>{
+     if(CEO.beforeLeave&&!CEO.beforeLeave())return;
+     try{
+       const reply=await fetch('/link-logout',{method:'POST'});
+       if(!reply.ok&&reply.status!==401)throw Error();
+       close();CEO.unsaved=null;s=null;location.replace('/');
+     }catch{toast(t('Could not disconnect. Close the browser and lock Link on the Mac.','Салгаж чадсангүй. Хөтчөө хаагаад Mac дээр Link-г түгжинэ үү.'))}
+   };
+   $('#refresh').onclick=manualRefresh;
    const root=$('#content');
+   if(s.live&&s.user.admin&&!s.timesheets?.clientField&&['hr','attendance','payroll','salaryemployees','salaryadvances','salaryreports','timesheets'].includes(route)){
+     const notice=document.createElement('div');
+     notice.className='manager-guide';
+     notice.textContent=t('Older Live window. Start Live v3.0.0 for employee PINs and client entries.',
+      'Хуучин Live хувилбар. Ажилтны ПИН, харилцагчийн бүртгэлд Live v3.0.0 хувилбарыг нээнэ үү.');
+     root.before(notice);
+   }
    if(frame){
+     updateAlerts();
      const query=new URLSearchParams({section:route==='budget'?'requests':route});
      if(['course','new'].includes(navID))query.set('new',navID);else if(navID)query.set('id',navID);
      const iframe=document.createElement('iframe');iframe.src='budget.html?'+query;iframe.title=name;root.append(iframe);navID='';return;
    }
    const id=navID;navID='';
-   const context={s,id,root,t,esc,money,num,date,today:today(),act,api,modal,close,toast,go,icon,csv,save,refresh};
+   const context={s,id,root,t,esc,money,num,date,today:today(),act,api,modal,close,toast,go,icon,csv,save,refresh,syncView:view};
    if(manager&&route!=='exchange'){
      const hint=document.createElement('div');
      hint.className='manager-guide';
@@ -196,27 +246,197 @@ window.CEO={pages:{}};
    }
    if(manager&&route==='budget')CEO.pages.managerbudget(context);
    else CEO.pages[route](context);
+   if(admin&&!manager&&s.time_requests?.items)CEO.requestBadge(context);
+   updateAlerts();
+ }
+ function updateAlerts(){
+   if(s?.user&&!s.manager)CEO.updateAlerts({s,t,icon,esc,today:today(),modal,go});
  }
  async function refresh(){
    const n=++seq;
+   loading=true;
    try{const result=await api();if(n!==seq)return;s=result;render()}
    catch(err){console.error(err);if(!s){app.innerHTML='<div class="waiting"><button id="retry">Retry / Дахин оролдох</button></div>';$('#retry').onclick=refresh}toast(err.message)}
+   finally{if(n===seq)loading=false}
  }
- window.addEventListener('message',ev=>{
+ function budgetCount(pending){
+   const link=document.querySelector('.su-tabs [data-route="budget"]');
+   if(link){
+     link.querySelector('b')?.remove();
+     if(pending){const badge=document.createElement('b');badge.textContent=pending;link.append(badge)}
+   }
+ }
+ window.addEventListener('message',async ev=>{
    if(ev.origin!==location.origin||ev.source!==document.querySelector('.frame iframe')?.contentWindow||!s?.user)return;
    const {pending,userID}=ev.data||{};
    if(!Number.isSafeInteger(pending)||pending<0)return;
    if(userID!==s.user.id){location.reload();return}
-   const link=document.querySelector('[data-route="budget"]');
-   link.querySelector('b')?.remove();
-   if(pending){const badge=document.createElement('b');badge.textContent=pending;link.append(badge)}
+   budgetCount(pending);
+   if(s.user.admin&&pending!==s.requests.filter(b=>b.status==='pending').length){
+     const snapshot=s;
+     try{
+       const fresh=await api();
+       if(s===snapshot&&s.user.id===fresh.user?.id){s.requests=fresh.requests;updateAlerts()}
+     }catch(err){toast(err.message)}
+   }
  });
  window.addEventListener('storage',ev=>{if(ev.key==='oyudent-relogin')location.reload()});
  window.addEventListener('keydown',ev=>{
    if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k'&&$('#finder')&&!dialog.open){ev.preventDefault();$('#finder').click()}
-   if(ev.key==='Escape')$('.layout')?.classList.remove('expanded');
+   if(ev.key==='Escape'&&$('.layout.expanded'))$('#shade')?.click();
  });
  window.addEventListener('DOMContentLoaded',()=>{route=location.hash.slice(1);refresh()});
- window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
- setInterval(()=>{if(s?.user&&!document.hidden&&!dialog.open&&route==='overview')refresh()},60000);
+ window.addEventListener('beforeunload',ev=>{if(CEO.unsaved?.()){ev.preventDefault();ev.returnValue=''}});
+ const isLive=()=>s?.live&&s.user?.admin&&!s.manager&&!s.demo&&Number.isSafeInteger(s.workspaceRev);
+ function manualRefresh(){
+   if(isLive()&&(loading||writes||dialog.open))return;
+   if(CEO.beforeLeave&&!CEO.beforeLeave())return;
+   if(isLive()&&!CEO.beforeLeave&&!safePage()&&!confirm(t(
+    'Refresh this page? Unsaved edits and imports will be lost.',
+    'Хуудсыг шинэчлэх үү? Хадгалаагүй засвар болон оруулсан файл устах болно.')))return;
+   refresh();
+ }
+ // Only remount screens with a read-only register or explicitly retained view state.
+ // Editors, imports, worker pairing and embedded budgets stay mounted until the user leaves.
+ const registers=new Set(['home','briefing','approvals','map','overview','strategy','weekly','reviews','assignments','projecttasks','coursetasks','eventtasks',
+   'projects','proposals','meetings','agreements','coursework','eventwork','yearplan','events',
+   'course','eventresults','travel','monthly','salaryadvances','hr','people','salaryemployees',
+   'payroll','salaryreports','timesheets','social','feedback','reportinbox']);
+ function safePage(){
+   if(!registers.has(route)||CEO.unsaved?.()||$('#content iframe,#content input[type=file],#content textarea,#content [contenteditable],#content form:not(.cmd-create):not(#pay-calendar)'))return false;
+   if(route==='payroll'||route==='salaryreports'){
+     if(!$('#pay-month'))return false; // Never leave a payslip or editor.
+     const cal=$('#pay-calendar');
+     if(cal){
+       const plan=CEO.paySchedule.get(s,$('#pay-month').value);
+       if(cal.elements.days.value!==String(plan.workdays||'')||+cal.elements.daily.value!==plan.hoursPerDay)return false;
+     }
+   }
+   if(route==='monthly'||route==='salaryadvances'){
+     // Historical periods outside the loaded range would issue a POST on mount.
+     return !$('#content [data-roster-search]')?.value&&[...app.querySelectorAll('.mt [data-month],.mt [data-compare-month]')]
+       .every(x=>x.value>=s.monthly.from&&x.value<=s.monthly.through);
+   }
+   if(['assignments','projecttasks','coursetasks','eventtasks','travel','feedback','social'].includes(route))return true; // filters are retained
+   if($('#content .ag-inbox-pager [data-newer]:enabled'))return false;
+   if($('#content input[type=search]')?.value||$('#content [data-view=leave][aria-pressed=true]'))return false;
+   return ![...app.querySelectorAll('#content select')].some(x=>x.selectedIndex>0&&!x.matches('[data-period],#pay-quick')&&route!=='overview');
+ }
+ function canApply(budget){
+   return !document.hidden&&!dialog.open&&!loading&&!writes&&!$('.su-layout.expanded,details[open],.nm-window:active,[aria-busy=true]')&&
+    !document.activeElement?.matches('input,select,textarea,[contenteditable]')&&
+    !window.getSelection()?.toString()&&(budget?budget.ready():safePage());
+ }
+ const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Ulaanbaatar'});
+ let lastChecked;
+ function syncStatus(mode){
+   let label=$('#sync-status');
+   if(!label){
+     label=document.createElement('span');
+     label.id='sync-status';label.className='su-mode';label.setAttribute('role','status');
+     $('.su-current').append(label);
+     const details=document.createElement('small');
+     details.id='sync-details';$('.su-account>div small:last-of-type').after(details);
+   }
+   const pending=mode==='pending',retry=mode==='retry';
+   if(!retry)lastChecked=Date.now();
+   const status=retry?t('Offline · retrying','Сүлжээнд дахин холбогдож байна'):pending?t('Sync paused','Шинэчлэл түр зогссон'):t('Synced','Шинэчлэгдсэн');
+   const stamp=t('Last checked','Сүүлд шалгасан')+' '+clock.format(lastChecked)+' UBT';
+   label.title=t('Auto sync','Автомат шинэчлэл')+' · '+stamp;
+   $('#sync-details').textContent=status+' · '+stamp;
+   if(label.dataset.state===mode)return;
+   label.dataset.state=mode;
+   label.textContent=status;
+   $('#link-update')?.remove();
+   if(!pending&&!retry)return;
+   const button=document.createElement('button');
+   button.className='small';button.id='link-update';
+   button.textContent=retry?t('Connection lost · Retry','Холболт тасарлаа · Дахин оролдох'):t('New changes · Refresh','Өөрчлөлт орлоо · Шинэчлэх');
+   button.onclick=retry?checkRequests:manualRefresh;
+   $('.su-layout').append(button);
+ }
+ const newRequest=items=>items.some(r=>r.status==='pending'&&!s.time_requests.items.some(x=>r.id===x.id));
+ const notifyRequest=()=>toast(t('New timesheet change request in Salary → Timesheets.','Цалин → Цагийн бүртгэлд засварын хүсэлт ирлээ.'));
+ function updateRequests(incoming){
+   const prior=s.time_requests.items;
+   if(incoming.items.length===prior.length&&incoming.items.every((r,i)=>r.id===prior[i].id&&r.status===prior[i].status))return;
+   const isNew=newRequest(incoming.items);
+   s.time_requests=incoming;
+   const ctx={s,root:$('#content'),t,esc,money,num,date,api,modal,close,toast,icon,refresh};
+   CEO.requestBadge(ctx);
+   updateAlerts();
+   if(route==='timesheets'&&!$('[data-change-inbox] details[open]'))CEO.requestInbox(ctx);
+   if(isNew)notifyRequest();
+ }
+ // A poll may overlap navigation, a save, a drag or the start of a draft. Check
+ // the same view and write generation both before and after fetching its data.
+ let checkingChanges=false;
+ async function checkRequests(){
+   if(!s?.user?.admin||s.manager||s.demo||!s.time_requests?.items||(!isLive()&&dialog.open)||document.hidden||checkingChanges||loading||writes)return;
+   const snapshot=s,n=seq,w=writeSeq,screen=view;
+   const current=()=>snapshot===s&&n===seq&&w===writeSeq&&screen===view&&!document.hidden;
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+   async function read(path){
+     const res=await fetch(path,{cache:'no-store',signal:controller.signal});
+     if(res.status===401&&snapshot===s&&s.link){
+       close();CEO.unsaved=null;s=null;app.replaceChildren();location.replace('/');return;
+     }
+     if(!res.ok)throw Error('Sync failed');
+     return res.json();
+   }
+   checkingChanges=true;
+   try{
+     if(!isLive()){
+       const incoming=await read('/api/time-requests');
+       if(current()&&!dialog.open&&Array.isArray(incoming.items))updateRequests(incoming);
+       return;
+     }
+     const latest=await read('/api/revision');
+     if(!current())return;
+     if(!Number.isSafeInteger(latest.workspaceRev))throw Error('Missing workspace revision');
+     const budget=$('#content.frame iframe')?.contentWindow?.budgetSync;
+     const shown=budget?.revision??s.workspaceRev;
+     const newDay=(route==='home'||route==='briefing'||route==='approvals')&&screen.shownDate!==today();
+     if(latest.workspaceRev===shown&&!newDay){syncStatus('ready');return}
+     if((latest.workspaceRev>shown||newDay)&&canApply(budget)){
+       const fresh=await read('/api/state');
+       if(!current())return;
+       if(!fresh.live||!fresh.user?.admin||fresh.user.id!==s.user.id||!!fresh.link!==!!s.link||
+          !Number.isSafeInteger(fresh.workspaceRev)||fresh.workspaceRev<latest.workspaceRev)throw Error('Workspace changed');
+       if(canApply(budget)){
+         const added=newRequest(fresh.time_requests.items);
+         CEO.payPolicy?.restore(fresh);
+         if(budget){
+           if(!budget.apply(fresh)){syncStatus('pending');return}
+           s=fresh;budgetCount(s.requests.filter(x=>x.status==='pending').length);
+           updateAlerts();syncStatus('ready');
+           if(added)notifyRequest();
+           return;
+         }
+         const scroll=['.cmd-tasks','.wf-list','.nm-list','[data-roster]','.su-tabs'].map(key=>[key,$(key)?.scrollTop]);
+         const {scrollX,scrollY}=window;
+         s=fresh;render(screen);
+         for(const [key,top] of scroll)if(top&&$(key))$(key).scrollTop=top;
+         if(scrollX||scrollY)window.scrollTo(scrollX,scrollY);
+         if(added)notifyRequest();
+         return;
+       }
+     }
+     syncStatus('pending');
+     if(!dialog.open&&view.requestsRev!==latest.workspaceRev){
+       const incoming=await read('/api/time-requests');
+       if(current()&&!dialog.open&&Array.isArray(incoming.items)){
+         updateRequests(incoming);
+         view.requestsRev=latest.workspaceRev;
+       }
+     }
+   }catch{if(current()&&isLive())syncStatus('retry')}
+   finally{clearTimeout(timeout);checkingChanges=false}
+ }
+ setInterval(()=>isLive()&&checkRequests(),5000);
+ setInterval(()=>!isLive()&&checkRequests(),20000);
+ document.addEventListener('visibilitychange',checkRequests);
+ window.addEventListener('online',checkRequests);
+ window.addEventListener('pageshow',e=>{if(e.persisted)isLive()?checkRequests():refresh()});
+ setInterval(()=>{if(!isLive()&&s?.user&&!document.hidden&&!dialog.open&&route==='overview')refresh()},60000);
 })();

@@ -9,30 +9,57 @@ CREATE TABLE IF NOT EXISTS personal_map (
     data TEXT NOT NULL
 );
 """
-ROOTS = ("strategy","finance","delivery","customers","team","planning")
+ROOTS = ("strategy","finance","delivery","customers","team","planning","courses","monthly","events")
+OWNER_ROOTS = ("salary","agents")
 
 
-def state(db,user):
+def roots(user):
+    allowed = set(ROOTS)
+    if user["admin"] and not user.get("manager"):
+        allowed.update(OWNER_ROOTS)
+    return allowed
+
+
+def _document(db,user):
     row = db.execute("SELECT data FROM personal_map WHERE owner=?", (user["id"],)).fetchone()
     return json.loads(row[0]) if row else dict(rev=0, notes=[], links=[], layout={})
 
 
+def _visible(doc,user):
+    # Notes are appended after their parents. Preserve hidden branches on disk
+    # if an account later loses access to the owner-only tools.
+    keys = roots(user)
+    for note in doc["notes"]:
+        if note["parent"] in keys:
+            keys.add(note["id"])
+    return keys
+
+
+def state(db,user):
+    doc = _document(db,user)
+    keys = _visible(doc,user)
+    return dict(rev=doc["rev"],
+                notes=[n for n in doc["notes"] if n["id"] in keys],
+                links=[edge for edge in doc["links"] if all(k in keys for k in edge)],
+                layout={k:v for k,v in doc["layout"].items() if k in keys})
+
+
 def operate(db,user,body):
-    doc = state(db,user)
+    doc = _document(db,user)
     srv.check(srv.amount(body,"rev")==doc["rev"], "Map changed. Refresh before editing.",409)
     action = body["action"]
-    parent = {n["id"]:n for n in doc["notes"]}
-    keys = set(ROOTS)|set(parent)
+    keys = _visible(doc,user)
+    parent = {n["id"]:n for n in doc["notes"] if n["id"] in keys}
     def node(key):
         value = srv.field(body,key,limit=40)
         srv.check(value in keys,"Choose a map branch.")
         return value
     result = {}
     if action=="mindmap.add":
-        srv.check(len(parent)<250,"Up to 250 personal notes.")
+        srv.check(len(doc["notes"])<250,"Up to 250 personal notes.")
         pid=node("parent")
         ancestor,depth=pid,1
-        while ancestor not in ROOTS:
+        while ancestor in parent:
             ancestor=parent[ancestor]["parent"]
             depth+=1
         srv.check(depth<=6, "Use up to six levels of subtopics.")
@@ -66,7 +93,7 @@ def operate(db,user,body):
         key=node("id")
         doc["layout"][key]=[srv.amount(body,"x",132,868),srv.amount(body,"y",60,390)]
     elif action=="mindmap.reset":
-        doc["layout"]={}
+        doc["layout"]={k:v for k,v in doc["layout"].items() if k not in keys}
     else:
         raise srv.Problem("Unknown map action.")
     doc["rev"]+=1

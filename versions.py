@@ -3,11 +3,12 @@ import json
 
 import server as srv
 
-VERSION = "2.3.0"
+VERSION = "3.0.0"
 TABLES = {
     "employee":"employee", "leave":"employee_leave", "hours":"timesheet",
     "payroll":"payroll_entries", "budget":"budgets", "project":"workflow_items",
-    "goal":"strategy_goals", "staffwork":"staffwork"
+    "goal":"strategy_goals", "staffwork":"staffwork", "monthly":"monthly", "social":"social_posts",
+    "coursebudget":"course_budgets", "travel":"travel_agreements", "recap":"recaps","bank":"bank_expenses"
 }
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS changes (
@@ -64,7 +65,8 @@ def _info(r):
     data = entry.pop("data") or {}
     if not data:
         data = json.loads(r["prior"]) if r["prior"] else {}
-    title = data.get("plan",{}).get("title") or data.get("title") or data.get("name") or r["item"][:8]
+    plan = data.get("plan")
+    title = (plan.get("title") if isinstance(plan,dict) else "") or data.get("title") or data.get("name") or r["item"][:8]
     if r["kind"]=="employee":
         title = data.get("name",title)
     entry.update(title=title,period=data.get("period",""))

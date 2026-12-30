@@ -1,0 +1,54 @@
+/* Synthetic checks for client estimates and a Live process started before upgrade. */
+'use strict';
+const assert=require('node:assert/strict');
+globalThis.CEO={pages:{}};
+const backing=new Map();
+globalThis.localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v),removeItem:k=>backing.delete(k)};
+require('./public/pay-policy.js');
+require('./public/salary.js');
+const {saved,restore,withholding}=CEO.payPolicy;
+const {split}=CEO.salary;
+const state=()=>({personal:true,live:true,user:{admin:true,id:'owner'},hr:{records:[{person:'staff',rev:1}]},
+ payroll:{entries:[{id:'slip',period:'2026-12',workdays:22,scheduled:176,hours:160,meals:200000,gross:2200000,tax:180700,insurance:253000}]}});
+const s=state(),profile={action:'hr.save',taxEnabled:true,taxBase:0,mealRate:10000};
+const slip={action:'payroll.save',id:'slip',period:'2026-12',taxMode:'auto',taxBase:0,mealMode:'daily',mealDays:20,mealRate:10000,paidDays:20,hoursPerDay:8,employerRateBps:1250};
+const computed=withholding(slip,2200000);
+assert.equal(computed.tax,180700);
+assert.equal(computed.insurance,253000);
+assert.equal(computed.employerInsurance,275000);
+assert.equal(computed.employeeWithheld,433700);
+// Gross includes meals. A verified tax salary replaces gross as the assessment
+// base. Neither the advance nor the month-end split changes the deductions.
+const verified=withholding({...slip,taxBase:2500000,advance:1250000,secondPayment:755255},3220000);
+assert.equal(verified.assessmentBase,2500000);
+assert.equal(verified.insurance,287500);
+assert.equal(verified.taxableIncome,2212500);
+assert.equal(verified.taxBeforeCredit,221250);
+assert.equal(verified.taxCredit,12000);
+assert.equal(verified.tax,209250);
+assert.equal(verified.employerInsurance,312500);
+assert.equal(verified.employeeWithheld,496750);
+assert.deepEqual(withholding(slip,2500000),verified);
+const net=3000000-verified.employeeWithheld-1250000;
+assert.deepEqual(split({net,secondPayment:755255}),{secondPayment:755255,secondDue:755255,separateDue:497995});
+assert.deepEqual(split({net}),{secondPayment:0,secondDue:0,separateDue:net});
+assert.deepEqual(split({net:120000,secondPayment:755255}),{secondPayment:755255,secondDue:120000,separateDue:0});
+assert.equal(withholding({...slip,taxMode:'none'},2200000).employeeWithheld,0);
+assert.equal(withholding({...slip,period:'2027-01',employerRateBps:1240},2200000).tax,115500);
+saved(s,profile,{id:'staff',rev:1});
+saved(s,slip,{id:'slip'});
+restore(s);
+assert.equal(s.hr.records[0].taxEnabled,true);
+assert.equal(s.hr.records[0].mealRate,10000);
+assert.equal(s.payroll.entries[0].paidDays,20);
+assert.equal(s.payroll.entries[0].employeeWithheld,433700);
+const foreign=state();foreign.user.id='other';restore(foreign);
+assert.equal(foreign.hr.records[0].mealRate,undefined);
+const stale=state();stale.hr.records[0].rev=2;stale.payroll.entries[0].tax=55555;restore(stale);
+assert.equal(stale.hr.records[0].taxEnabled,undefined);
+assert.equal(stale.payroll.entries[0].taxMode,undefined);
+s.payroll.payRules=1;
+saved(s,profile,{id:'staff',rev:2});
+saved(s,slip,{id:'slip'});
+assert.equal(backing.size,0);
+console.log('Payroll estimation and compatibility with a running Live workspace passed.');

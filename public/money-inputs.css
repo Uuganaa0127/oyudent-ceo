@@ -1,0 +1,2 @@
+input[data-mnt]{font-variant-numeric:tabular-nums;letter-spacing:.015em}
+input[data-mnt]:user-invalid{border-color:var(--bad,#c63653)}

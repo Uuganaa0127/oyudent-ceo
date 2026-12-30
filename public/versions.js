@@ -4,12 +4,14 @@
   CEO.pages.versions = ({s,id,root,t,esc:e,num,api,modal,close,toast,go,icon}) => {
     if (!s.user.admin) return;
     const kinds = {
-      staffwork:t('Staff planner','Ажилтны төлөвлөгөө'), employee:t('Employees','Ажилтан'), leave:t('Leave','Чөлөө'), hours:t('Timesheets','Цагийн бүртгэл'),
+      bank:t('Bank expenses','Банкны зарлага'), travel:t('Overseas agreements','Гадаад сургалтын гэрээ'), recap:t('Course and event reports','Сургалт, арга хэмжээний тайлан'), coursebudget:t('Course and event budgets','Сургалт, арга хэмжээний төсөв'), social:t('Social posts','Сошиал пост'), monthly:t('Monthly tasks','Сарын ажлууд'), staffwork:t('Staff planner','Ажилтны төлөвлөгөө'), employee:t('Employees','Ажилтан'), leave:t('Leave','Чөлөө'), hours:t('Timesheets','Цагийн бүртгэл'),
       payroll:t('Payroll','Цалин'), budget:t('Budgets','Төсөв'), project:t('Project activity','Төслийн үйл явц'),
       goal:t('Goals','Зорилго')
     };
     const actions = {
-      apply:t('Manager import','Менежерийн импорт'), import:t('Imported','Импортолсон'), baseline:t('Starting copy','Анхны хуулбар'), restore:t('Restored','Сэргээсэн'),
+      attendanceSave:t('Attendance payroll','Ирцээс цалин бодсон'),
+      pay:t('Payment updated','Төлөлт шинэчилсэн'),
+      toggle:t('Status updated','Төлөв шинэчилсэн'), copy:t('Copied','Хуулсан'), remove:t('Removed','Устгасан'), apply:t('Manager import','Менежерийн импорт'), import:t('Imported','Импортолсон'), baseline:t('Starting copy','Анхны хуулбар'), restore:t('Restored','Сэргээсэн'),
       submit:t('Submitted','Илгээсэн'), review:t('Reviewed','Хянасан'), decide:t('Decision','Шийдвэр'),
       decision:t('Decision','Шийдвэр'), finalize:t('Locked','Баталгаажсан'), save:t('Saved','Хадгалсан'),
       request:t('Requested','Хүсэлт гаргасан'), approve:t('Approved','Зөвшөөрсөн'), return:t('Returned','Буцаасан'),
@@ -18,6 +20,13 @@
       progress:t('Progress updated','Явц шинэчилсэн'), goal:t('Goal saved','Зорилго хадгалсан')
     };
     const fields = {
+      secondPayment:'Хоёр дахь тогтмол олголт',secondDue:'Хоёр дахь олголт',separateDue:'Тусад нь олгох үлдэгдэл',
+      taxEnabled:'Татвар, шимтгэл суутгах',taxMode:'Суутгах арга',taxBase:'Баталгаажсан суурь',
+      employerInsurance:'Ажил олгогчийн шимтгэл',employeeWithheld:'Ажилтны ХХОАТ ба шимтгэл',
+      taxCredit:'ХХОАТ-ын хөнгөлөлт',taxableIncome:'Татвар ногдох орлого',insurance:'Ажилтны НДШ',
+      mealMode:'Хоолны мөнгө бодох арга',mealDays:'Хоолны мөнгө бодсон өдөр',mealRate:'Өдрийн хоолны мөнгө',
+      meals:'Хоолны мөнгө',workdays:'Сарын ажлын өдөр',paidDays:'Цалинтай өдөр',hoursPerDay:'Өдрийн ажлын цаг',
+      salaryAdvance:'Урьдчилгаа цалин',taskAdvance:'Сарын ажлаас тооцсон урьдчилгаа',advance:'Урьдчилгаа',paidDate:'Төлсөн огноо',
       name:'Нэр',dept:'Хэлтэс',code:'Ажилтны код',title:'Гарчиг',contract:'Гэрээний төрөл',start:'Эхлэх',
       end:'Дуусах',rate:'Үндсэн хөлс',mode:'Цалингийн төрөл',scheduled:'Хуваарийн цаг',overtimeRate:'Илүү цагийн хөлс',
       active:'Идэвхтэй',hours:'Үндсэн цаг',overtime:'Илүү цаг',notes:'Тэмдэглэл',note:'Тэмдэглэл',period:'Сар',
@@ -51,6 +60,54 @@
       <details class="panel vh-releases">
         <summary>${t('Release notes','Шинэчлэлүүд')} <small class="muted">${release?t('First run','Анх ажиллуулсан')+' · '+stamp(release.started):''}</small></summary>
         <div class="stack">
+          ${section('3.0.0', t('Command and approvals','Удирдлага ба шийдвэр'),
+            t('Open the daily briefing from Command. Review budgets, proposals, employee leave, timesheets, corrections and social posts in the approval inbox.',
+              'Удирдлага хэсгээс өдрийн тойм нээнэ. Шийдвэрлэх хүсэлт хэсэгт төсөв, санал, чөлөө, цагийн бүртгэл, засвар болон сошиал постыг хянана.'))}
+          ${section('2.9.1', t('Live backups and reconnect','Нөөц хуулбар ба дахин холболт'),
+            t('The Live host keeps 14 daily backups. Make a manual backup or restore a verified copy from your account menu. Private sharing can retry after connection loss.',
+              'Live сангийн сүүлийн 14 өдрийн хуулбарыг хадгална. Өөрийн цэсээр гар аргаар хуулбарлах эсвэл сэргээх боломжтой. Сүлжээ тасарвал дахин холбогдохыг тохируулна.'))}
+          ${section('2.9.0',t('Sync status and safer edits','Шинэчлэл ба засварын хамгаалалт'),
+            t('Check the latest sync from your initials. If another computer saved first, copy your draft and compare it with the current record before saving.',
+              'Нэрийн товчлол дээр дарж сүүлд хэзээ шинэчилснийг харна уу. Өөр компьютер дээр түрүүлж хадгалсан бол засвараа хуулж, шинэ бүртгэлтэй харьцуулна уу.'))}
+          ${section('2.8.0',t('Your trusted computers','Итгэмжлэгдсэн компьютерууд'),
+            t('Remember a private PC for seven days, disconnect one browser, or choose to resume private sharing when the Mac app opens.',
+              'Хувийн компьютерийг долоо хоног сануулах, нэг хөтөч салгах эсвэл Mac апп нээхэд хандалт сэргээх боломжтой.'))}
+          ${section('2.7.0',t('Desktop setup and live sync','Компьютер дээр суулгах ба шууд шинэчлэх'),
+            t('Open Pair PCs on your Mac and enter a six-digit code on Windows. Live changes appear automatically when you’re finished editing.',
+              'Mac дээр Компьютер холбох хэсгийг нээж Windows дээр зургаан оронтой кодоо оруулна уу. Засвар дуусахад Live өөрчлөлт автоматаар харагдана.'))}
+          ${section('2.6.9', 'Oyudent Link',
+            t('Open the Mac’s Live workspace from two authorized PCs. Use AI agents → Computers for desktop profiles and AI tasks sent to one PC.',
+              'Зөвшөөрөлтэй хоёр компьютерээс Mac-ийн Live орчинд нэвтэрнэ. AI агентууд → Компьютерууд хэсэгт алсын холболтын файл үүсгэх эсвэл сонгосон компьютерт AI даалгавар илгээнэ.'))}
+          ${section('2.6.8',t('Command map and floating Apps button','Удирдлагын зураглал ба Аппууд товч'),
+            t('Link a private task to a map topic in Command. Open Apps to browse or search for a function. On phones, tap Menu for the selected app’s tools. Use the bell for notifications and your initials for settings.',
+              'Удирдлага хэсэгт хувийн ажлаа зураглалын сэдэвтэй холбож болно. Аппууд товчоор хэрэгтэй үйлдлээ сонгох эсвэл хайна. Утсан дээр Цэс товчийг дарж сонгосон аппын үйлдлүүдийг харна. Хонхны дүрсээр мэдэгдлээ, нэрийнхээ эхний үсэг дээр дарж тохиргоогоо нээнэ.'))}
+          ${section('2.6.7',t('Command and personal tasks','Удирдлага ба хувийн ажил'),
+            t('Start with your own tasks and notifications. Choose an app at the top to see its menu on the left. Find team tasks and the calendar in Planning.',
+              'Эхний хуудсанд хувийн ажил, мэдэгдлээ харна. Дээд хэсгээс апп сонгоход зүүн талд цэс нь гарна. Багийн ажил, хуанлийг Төлөвлөлтөөс харна.'))}
+          ${section('2.6.6',t('Employee PINs and client entries','Ажилтны ПИН болон харилцагч'),
+            t('Set a reusable four-digit PIN in Worker access. Enter and compare clients on timesheet entries and see them in Excel attendance.',
+              'Ажилтны хандалт хэсэгт 4 оронтой ПИН тохируулна. Цагийн бүртгэлд харилцагч оруулж, засварыг харьцуулж, Excel-д харна.'))}
+          ${section('2.6.5',t('Salary Excel','Цалингийн Excel'),
+            t('Download a month or one payslip. Select a name in the summary to see the pay breakdown, attendance and signature lines.',
+              'Сарын цалин эсвэл нэг ажилтны хуудсыг татна. Нэгтгэл дэх нэр дээр дарж цалингийн задаргаа, ирц, гарын үсгийн хэсгийг харна.'))}
+          ${section('2.6.4',t('Worker timesheets','Ажилтны цагийн бүртгэл'),
+            t('Enter other-branch days as a count. Invite employees on office Wi-Fi and compare correction requests before approval. Salary inputs now group thousands.','Өөр салбарт ажилласан өдрийг тоогоор оруулна. Дотоод сүлжээгээр ажилтны хүсэлтийг хүлээн авч, батлахаас өмнө харьцуулна. Мөнгөн дүн мянгатын тусгаарлагчтай боллоо.'))}
+          ${section('2.6.3',t('Salary menu and month-end payments','Цалингийн цэс ба сарын эцсийн олголт'),
+            t('Review employees, attendance, advances and tax under Salary. Set a second payment and see the remaining balance on the payslip and in exports.','Цалин цэсэнд ажилтан, ирц, урьдчилгаа, татварыг шалгана. Хоёр дахь олголтоо тохируулаад үлдэгдлийг цалингийн хуудас болон тайлангаас харна.'))}
+          ${section('2.6.2',t('Payroll from attendance','Ирцээс цалин бодох'),
+            t('Set workdays once per month. Review earnings, meals, tax, insurance and paid advances for all matched employees before saving drafts.', 'Сарын ажлын өдрийг нэг удаа тохируулна. Хоол, ХХОАТ, НДШ, олгосон урьдчилгааг ажилтан тус бүрээр шалгаад цалингийн ноорог хадгална.'))}
+          ${section('2.6.1',t('Mid-month salary advances','Урьдчилгаа цалин'),
+            t('Schedule a fixed advance per employee under Monthly to-do. Recording a payment updates the matching payroll draft.','Сарын ажлууд хэсэгт ажилтан бүрийн тогтмол урьдчилгааг товлоно. Төлөлт бүртгэхэд тухайн сарын цалингийн ноорог шинэчлэгдэнэ.'))}
+          ${section('2.6.0',t('Monthly comparisons and bank expenses','Сарын харьцуулалт ба банкны зарлага'),
+            t('Compare tasks and pay across months. Review bank slips and explore expenses on the map. Try the new dark theme.','Сар бүрийн ажил, цалингаа харьцуулж, банкны баримтыг шалган, зарлагыг зураглалаар харна. Шинэ бараан загварыг туршаарай.'))}
+          ${section('2.6.0',t('Overseas courses, events and reports','Гадаад сургалт, арга хэмжээ, тайлан'),
+            t('Draft teacher and staff agreements, plan events and review saved reports in your local inbox.','Багш, ажилтны гэрээ бэлтгэж, арга хэмжээ төлөвлөж, хадгалсан тайлангаа нэг дор хянана.'))}
+          ${section('2.5.1',t('Course budgets, repeated tasks and reports','Сургалтын төсөв, давтагдах ажил, тайлан'),
+            t('Track costs and payments by month. Keep projects and courses separate. Connect two agents and review their combined report.','Зардал, төлбөрийг сараар хянаж, төсөл, сургалтыг тусад нь удирдана. Хоёр агентыг холбож нэгдсэн тайлан гаргана.'))}
+          ${section('2.5.0',t('Department menus and reviews','Хэлтсийн цэс ба хяналт'),
+            t('Plan courses for the year, assign checklists, schedule social posts and run offline reviews.','Жилийн сургалт, сошиал нийтлэл төлөвлөж, ажил хуваарилж, дотоод хяналт хийнэ.'))}
+          ${section('2.4.0',t('Personal workspace','Хувийн ажлын орчин'),
+            t('Reopen saved work on this computer without a password.','Энэ компьютерт хадгалсан ажлаа нууц үггүй нээнэ.'))}
           ${section('2.3.0',t('Manager files and staff planning','Менежерийн файл, ажилтны төлөвлөгөө'),
             t('Plan shifts and training. Compare a manager’s offline work with your current records before importing.','Ээлж, сургалт төлөвлөж, менежерийн файлын өөрчлөлтийг импортлохын өмнө шалгана.'))}
           ${section('2.2.0',t('Employees and version history','Ажилтан ба хувилбарын түүх'),

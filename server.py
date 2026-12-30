@@ -6,8 +6,10 @@ import collections
 import contextlib
 import datetime as dt
 from decimal import Decimal, ROUND_HALF_UP, localcontext
+import errno
 import hashlib
 import hmac
+import http.client
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
@@ -31,8 +33,8 @@ if __name__ == "__main__":
     sys.modules["server"] = sys.modules[__name__]
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms", "hr", "timesheets", "budgetimport", "versions", "roster", "staffwork", "exchange")
-SHARED_MODULES = ("strategy","mindmap","workflow","hr","timesheets","budgetimport")
+MODULES = ("strategy", "payroll", "feedback", "executive", "mindmap", "workflow", "forms", "hr", "timesheets", "time_requests", "budgetimport", "versions", "roster", "staffwork", "exchange", "monthly", "social", "agents", "coursebudget", "travel", "recap", "bank", "todos")
+SHARED_MODULES = ("strategy","mindmap","workflow","hr","timesheets","time_requests","budgetimport","monthly","todos")
 PUBLIC_ACTIONS = {"respond.info":"forms","respond.submit":"forms","survey.info":"feedback","survey.submit":"feedback"}
 GUEST_PATHS = frozenset(("/survey.html","/survey.js","/feedback.css","/respond.html","/respond.js","/forms.css","/favicon.svg"))
 PRIVATE_NETS = tuple(ipaddress.ip_network(n) for n in ("192.168.0.0/16","10.0.0.0/8","172.16.0.0/12"))
@@ -106,7 +108,7 @@ def database(file, write=False):
 def _workspace_kind(db):
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_kind'").fetchone():
         row = db.execute("SELECT kind FROM workspace_kind WHERE id=1").fetchone()
-        if not row or row[0] not in ("ceo","manager"):
+        if not row or row[0] not in ("ceo","manager","personal"):
             raise ValueError("Missing or invalid workspace marker.")
         return row[0]
     # Older releases were exclusively CEO workspaces.
@@ -117,15 +119,21 @@ def is_manager(db):
     return _workspace_kind(db) == "manager"
 
 
-def _check_workspace(db, manager):
-    mode = "manager" if manager else "ceo"
+def is_personal(db):
+    return _workspace_kind(db) == "personal"
+
+
+def _check_workspace(db, manager, personal=False):
+    if manager and personal:
+        raise ValueError("The local and manager workspaces must stay separate.")
+    mode = "personal" if personal else ("manager" if manager else "ceo")
     kind = _workspace_kind(db)
     if kind and kind != mode:
         raise ValueError("This data folder belongs to a different workspace. Use the matching launcher.")
     return mode
 
 
-def initialize(path, manager=False):
+def initialize(path, manager=False, personal=False):
     data = Path(path).expanduser().resolve()
     if data == PUBLIC or PUBLIC in data.parents:
         raise ValueError("Data directory cannot be inside public.")
@@ -133,19 +141,28 @@ def initialize(path, manager=False):
     file = data / "oyudent.sqlite3"
     with contextlib.closing(sqlite3.connect(str(file))) as db:
         import versions
-        _check_workspace(db,manager)
+        _check_workspace(db,manager,personal)
         versions.backup_before_upgrade(db,data)
         with db:
             db.execute("BEGIN IMMEDIATE")
-            mode = _check_workspace(db,manager)
+            mode = _check_workspace(db,manager,personal)
             db.execute("""CREATE TABLE IF NOT EXISTS workspace_kind (
-                id INTEGER PRIMARY KEY CHECK(id=1), kind TEXT NOT NULL CHECK(kind IN ('ceo','manager')))""")
+                id INTEGER PRIMARY KEY CHECK(id=1), kind TEXT NOT NULL CHECK(kind IN ('ceo','manager','personal')))""")
             db.execute("INSERT OR IGNORE INTO workspace_kind VALUES(1,?)",(mode,))
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
         for module in MODULES:
             db.executescript(importlib.import_module(module).SCHEMA)
         with db:
+            if personal:
+                # This synthetic local identity only exists in a new, explicitly marked
+                # database. Never auto-sign in to a protected CEO or manager database.
+                db.execute("BEGIN IMMEDIATE")
+                if not has_owner(db):
+                    db.execute("""INSERT INTO accounts(id,name,email,dept,admin,salt,verifier,rounds)
+                               VALUES(?,?,?,?,1,?,?,?)""",
+                               (str(uuid.uuid4()),"Local CEO","owner@localhost.invalid","Management",
+                                secrets.token_bytes(16),secrets.token_bytes(32),KDF_ROUNDS))
             versions.baseline(db)
     return file
 
@@ -279,8 +296,10 @@ def audit(db, user, action, object_id, data=None):
 
 class RateLimit:
     """Sliding ten-minute windows for password checks, including failed invite attempts."""
-    def __init__(self):
+    def __init__(self, address_limit=40, identity_limit=10):
         self.lock = threading.Lock()
+        self.address_limit = address_limit
+        self.identity_limit = identity_limit
         self.events = collections.defaultdict(collections.deque)
 
     def take(self, address, email):
@@ -292,7 +311,7 @@ class RateLimit:
                     q.popleft()
                 if not q:
                     del self.events[key]
-            keys = [("ip:" + address, 40), ("email:" + email, 10)]
+            keys = [("ip:" + address, self.address_limit), ("email:" + email, self.identity_limit)]
             for key, limit in keys:
                 check(len(self.events.get(key, ())) < limit, "Too many attempts. Try again later.", 429)
             for key, _ in keys:
@@ -367,6 +386,7 @@ def viewer_state(db, user, local, lan):
     result = {"mode": "local", "setup": local and not has_owner(db), "user": user,
               "members": [], "requests": [], "lan": ""}
     import versions
+    result["personal"] = is_personal(db)
     result["manager"] = manager = is_manager(db)
     if manager:
         check(local, "Manager access is local only.",403)
@@ -390,6 +410,7 @@ def viewer_state(db, user, local, lan):
             result[module] = {}
         else:
             result[module] = importlib.import_module(module).state(db, user) if user["admin"] or module in SHARED_MODULES else {}
+    result["todoTopics"] = not manager
     if manager:
         result["people"] = []
         result["members"] = []
@@ -426,7 +447,7 @@ def operate(db, user, body):
             require_owner(user)
         result = importlib.import_module(module).operate(db, user, body)
         identifier = str(result.get("id") or body.get("id") or "")
-        if action not in ("exchange.preview","versions.list","versions.detail","timesheets.history","timesheets.preview","budgetimport.preview","roster.preview"):
+        if action not in ("time_requests.detail","time_requests.preview","exchange.preview","versions.list","versions.detail","monthly.period","timesheets.history","timesheets.preview","payroll.attendancePreview","budgetimport.preview","roster.preview"):
             audit(db, user, action, identifier if re.fullmatch("[0-9a-f-]{36}", identifier) else "")
         return result
     if action == "invite":
@@ -531,6 +552,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(body)))
+        if hasattr(self, "live_revision"):
+            self.send_header("X-Oyudent-Revision", self.live_revision)
+        if getattr(self.server, "default_personal", False) and self.path == "/" and status == 200:
+            import versions
+            self.send_header("X-Oyudent-Version", versions.VERSION)
+            self.send_header("X-Oyudent-Workspace", "local-live" if getattr(self.server,"live",False) else "local-default")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
@@ -541,7 +568,7 @@ class Handler(BaseHTTPRequestHandler):
                          "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
                          "frame-ancestors 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'")
         if filename:
-            disp = "attachment" if mime == "application/pdf" else "inline"
+            disp = "attachment" if mime == "application/pdf" or filename.endswith(".xlsx") else "inline"
             self.send_header("Content-Disposition", f'{disp}; filename="{filename}"')
         if cookie is not None:
             secure = "; Secure" if self.server.tls else ""
@@ -562,6 +589,11 @@ class Handler(BaseHTTPRequestHandler):
             lan_names.add(authority(self.server.dns, port, tls))
         check(len(self.headers.get_all("Host", [])) == 1 and
               (self.local or (self.server.lan and host in lan_names)), "Invalid Host.", 403)
+        if getattr(self.server, "personal", False):
+            check(self.local and not self.server.lan, "Local computer only.", 403)
+            if self.path.startswith("/api/"):
+                check(self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin","none"),
+                      "Use the local workspace.", 403)
         if getattr(self.server,"manager",False):
             check(self.local, "Manager access is local only.",403)
         self.guest = bool(getattr(self.server,"surveys_only",False) and not self.local)
@@ -593,25 +625,84 @@ class Handler(BaseHTTPRequestHandler):
                       "Use the survey link. Management access is local only.",403)
         return url
 
+    def viewer(self, db):
+        if not getattr(self.server, "personal", False):
+            return account(db, self.session)
+        check(self.local and not self.server.lan and is_personal(db),
+              "This workspace can only open on the host computer.", 403)
+        row = db.execute("SELECT id,name,email,dept FROM accounts WHERE active=1 AND admin=1").fetchone()
+        check(row, "The local owner is missing.", 409)
+        return dict(row, admin=True, manager=False)
+
+    def expected_revision(self, db):
+        revision = db.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
+        headers = self.headers.get_all("X-Oyudent-Revision", [])
+        if headers:
+            check(len(headers) == 1 and re.fullmatch("[0-9]{1,19}", headers[0]),
+                  "Invalid workspace revision.")
+            check(headers[0] == str(revision),
+                  "Another computer saved changes. Copy your edits, refresh and compare before saving.", 409)
+        return revision
+
     def get(self, url):
         if url.path == "/api/state":
             demo = getattr(self.server, "demo_token", "") if self.local else ""
             with database(self.server.db_file) as db:
-                user = account(db,self.session)
+                user = self.viewer(db)
                 if demo and not user:
                     self.session = demo
                     user = account(db,demo)
                 result = viewer_state(db, user, self.local, self.server.lan_url)
+                if getattr(self.server, "live", False) and user and user["admin"]:
+                    result["workspaceRev"] = db.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
             result["demo"] = bool(demo)
+            result["live"] = bool(getattr(self.server, "live", False))
             if user and user["admin"]:
+                result["link"] = bool(getattr(self, "link_owner", False))
+                result["computersAvailable"] = bool(result["live"] and (self.local or result["link"]) and
+                    getattr(self.server, "computers", None) and not self.server.lan and result["personal"])
+                result["linkAvailable"] = bool(result["computersAvailable"] and self.local and not result["link"]
+                                               and getattr(self.server, "link_service", None))
+                result["backupsAvailable"] = bool(self.local and not result["link"] and result["personal"]
+                    and result["live"] and not self.server.lan and getattr(self.server, "backups", None))
+                result["workerAccess"] = bool(self.local and getattr(self.server, "worker_access", None))
                 result["surveyUrls"] = getattr(self.server,"survey_urls",[]) or ([self.server.lan_url] if self.server.lan_url else [])
                 result["surveyOnly"] = bool(getattr(self.server,"surveys_only",False))
             self.reply(200, result, cookie=demo if demo and self.session == demo else None)
+        elif url.path == "/api/revision":
+            check(getattr(self.server, "live", False) and not self.server.lan and
+                  (self.local or getattr(self, "link_owner", False)), "Live workspace only.", 403)
+            with database(self.server.db_file) as db:
+                owner = self.viewer(db)
+                check(owner and owner["admin"] and is_personal(db), "Live owner only.", 403)
+                rev = db.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
+            self.reply(200, {"workspaceRev": rev})
+        elif url.path == "/api/time-requests":
+            import time_requests
+            with database(self.server.db_file) as db:
+                user = self.viewer(db)
+                check(user and user["admin"] and not is_manager(db), "Owner access only.", 403)
+                result = time_requests.state(db, user)
+                if getattr(self.server, "live", False):
+                    result["workspaceRev"] = db.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
+            self.reply(200, result)
+        elif url.path == "/api/payroll.xlsx":
+            import salary_excel
+            query = parse_qs(url.query, max_num_fields=4)
+            with database(self.server.db_file) as db:
+                user = self.viewer(db)
+                check(user, "Please sign in.", 401)
+                require_owner(user)
+                check(not is_manager(db), "CEO workspace only.", 403)
+                period = query.get("period", [""])[0]
+                report = salary_excel.export(db, period, query.get("employee", [""])[0],
+                                             query.get("status", ["all"])[0])
+            self.reply(200, report, salary_excel.MIME, filename="Tsalin "+period.replace("-", ".")+".xlsx")
         elif url.path == "/api/receipt":
             q = parse_qs(url.query, max_num_fields=4)
             exp_id = uid({"id": q.get("id", [""])[0]})
             with database(self.server.db_file) as db:
-                user = account(db, self.session)
+                user = self.viewer(db)
                 check(user, "Please sign in.", 401)
                 row = db.execute("""SELECT e.mime, e.content FROM expenses e
                     JOIN budgets b ON b.id=e.budget_id WHERE e.id=? AND e.content IS NOT NULL
@@ -638,7 +729,7 @@ class Handler(BaseHTTPRequestHandler):
         check(transfer or url.path == "/api/action", "Not found.", 404)
         if transfer:
             with database(self.server.db_file) as db:
-                user = account(db,self.session)
+                user = self.viewer(db)
                 check(user, "Please sign in.",401)
                 require_owner(user)
         check(self.headers.get_content_type() == "application/json", "Expected JSON.", 415)
@@ -650,21 +741,128 @@ class Handler(BaseHTTPRequestHandler):
         check(len(raw) == size, "Incomplete request.")
         body = obj(json.loads(raw.decode("utf-8")))
         action = body["action"] = field(body, "action")
+        if getattr(self.server, "personal", False):
+            check(action not in ("setup","login","logout","join","invite","hr.invite","remove"),
+                  "Account management is disabled in this local workspace.",403)
         if transfer:
             check(action in TRANSFER_ACTIONS,"Unrecognized transfer action.",400)
         else:
             check(action not in TRANSFER_ACTIONS,"Use the transfer endpoint.",400)
         if getattr(self,"guest",False):
             check(action in PUBLIC_ACTIONS,"Only survey responses are available.",403)
-        if action in ("ollama.models","ollama.ask"):
+        if action.startswith("backup."):
+            backups = getattr(self.server, "backups", None)
+            check(backups and self.local and not getattr(self, "link_owner", False) and
+                  getattr(self.server, "live", False) and getattr(self.server, "personal", False)
+                  and not self.server.lan, "Backups are available on the Live host only.", 403)
+            with database(self.server.db_file) as db:
+                current = self.viewer(db)
+                check(current and is_personal(db), "Live owner only.", 403)
+                require_owner(current)
+            link = getattr(self.server, "link_service", None)
+            workers = getattr(self.server, "worker_access", None)
+            with contextlib.ExitStack() as guard:
+                if action == "backup.restore":
+                    # Prevent this host from enabling either sharing route mid-restore.
+                    if link:
+                        guard.enter_context(link.lock)
+                    if workers:
+                        guard.enter_context(workers.lock)
+                    check(not (workers and workers.listener) and not (link and link.gateway),
+                          "Stop private sharing and worker access before restoring.", 409)
+                result = backups.manage(body)
+                result["workerSharing"] = bool(workers and workers.listener)
+                result["privateSharing"] = bool(link and link.gateway)
+            self.reply(200, result)
+            return
+        if action.startswith("link."):
+            link = getattr(self.server, "link_service", None)
+            check(link and self.local and not getattr(self, "link_owner", False) and
+                  getattr(self.server, "live", False) and getattr(self.server, "personal", False)
+                  and not self.server.lan, "Manage private sharing on the Live Mac.", 403)
+            with database(self.server.db_file) as db:
+                current = self.viewer(db)
+                check(current and is_personal(db), "Live owner only.", 403)
+                require_owner(current)
+            self.reply(200, link.manage(body))
+            return
+        if action.startswith("computers."):
+            computers = getattr(self.server, "computers", None)
+            remote = bool(getattr(self, "link_owner", False))
+            check((self.local or remote) and getattr(self.server, "live", False) and computers
+                  and getattr(self.server, "personal", False) and not self.server.lan,
+                  "Open Computers on the Live host.", 403)
+            with database(self.server.db_file) as db:
+                current = self.viewer(db)
+                check(current and is_personal(db), "This action needs the local Live owner.", 403)
+                require_owner(current)
+            self.reply(200, computers.manage(body, remote=remote))
+            return
+        if action.startswith("workers."):
+            access = getattr(self.server, "worker_access", None)
+            check(self.local and access, "Manage worker access on the host computer.", 403)
+            with database(self.server.db_file) as db:
+                current = self.viewer(db)
+                check(current, "Please sign in.", 401)
+                require_owner(current)
+                check(not is_manager(db), "CEO workspace only.", 403)
+            self.reply(200, access.manage(body))
+            return
+        if action == "bank.preview":
+            # OCR may take seconds. Never hold a write transaction during extraction.
+            import bank
+            with database(self.server.db_file) as db:
+                user = self.viewer(db)
+                check(user, "Please sign in.", 401)
+                require_owner(user)
+                check(not is_manager(db), "CEO workspace only.", 403)
+            result = bank.preview(body)
+            with database(self.server.db_file) as db:
+                current = self.viewer(db)
+                check(current and current["id"] == user["id"], "Please sign in again.",401)
+                require_owner(current)
+            self.reply(200,result)
+            return
+        if action == "agents.generate":
+            import agents
+            # Keep the local model call outside the transaction so work can continue.
+            with database(self.server.db_file) as db:
+                check(not is_manager(db), "CEO workspace only.", 403)
+                user = self.viewer(db)
+                check(user, "Please sign in.", 401)
+                require_owner(user)
+                payload = agents.prepare(db, user, body)
+            try:
+                answer = agents.generate(payload)
+            except ValueError as exc:
+                raise Problem(str(exc), 422)
+            with database(self.server.db_file, write=True) as db:
+                current = self.viewer(db)
+                check(current and current["id"] == user["id"], "Please sign in again.", 401)
+                require_owner(current)
+                check(not is_manager(db), "CEO workspace only.", 403)
+                live = getattr(self.server, "live", False)
+                if live:
+                    before = self.expected_revision(db)
+                result = agents.finish(db, current, body, answer)
+                if live:
+                    audit(db, current, action, str(result.get("id", "")))
+                    after = db.execute("SELECT MAX(id) FROM audit").fetchone()[0]
+                    self.live_revision = f"{before}/{after}"
+            self.reply(200, result)
+            return
+        if action in ("ollama.models","ollama.ask","agents.models"):
             with database(self.server.db_file) as db:
                 check(not is_manager(db),"Local AI is only available in the CEO workspace.",403)
-                user = account(db,self.session)
+                user = self.viewer(db)
                 check(user,"Please sign in.",401)
                 require_owner(user)
             import local_ollama
             try:
-                if action=="ollama.models":
+                if action=="agents.models":
+                    import agents
+                    answer = {"ok":True, **agents.available_models()}
+                elif action=="ollama.models":
                     answer = {"models":local_ollama.models()}
                 else:
                     answer = {"answer":local_ollama.ask(body.get("report"),field(body,"model"),
@@ -686,7 +884,16 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("DELETE FROM sessions WHERE digest=?", (digest(self.session),))
                 cookie = ""
             else:
-                response.update(operate(db, account(db, self.session), body))
+                live = getattr(self.server, "live", False)
+                if live:
+                    before = self.expected_revision(db)
+                user = self.viewer(db)
+                response.update(operate(db, user, body))
+                if live:
+                    if action in ("respond.submit", "survey.submit"):
+                        audit(db, user, action, "", {"source": "response"})
+                    after = db.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
+                    self.live_revision = f"{before}/{after}"
                 if is_manager(db):
                     import exchange
                     exchange.check_capacity(db,action)
@@ -746,26 +953,67 @@ def local_ips():
     return sorted(result)
 
 
+def local_release(port, live=False):
+    """Recognize our loopback launcher without requesting payroll or any other records."""
+    try:
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=2)) as conn:
+            conn.request("HEAD", "/")
+            with conn.getresponse() as response:
+                marker = "local-live" if live else "local-default"
+                if response.status == 200 and response.getheader("X-Oyudent-Workspace") == marker:
+                    return response.getheader("X-Oyudent-Version") or "legacy"
+    except (OSError, http.client.HTTPException):
+        pass
+    return None
+
+
+def reopen_local(port, live=False):
+    """A second double-click should reopen the running default workspace."""
+    import versions
+    running = local_release(port, live)
+    if not running or (live and running != versions.VERSION):
+        return False
+    import webbrowser
+    return webbrowser.open(f"http://127.0.0.1:{port}/")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run Oyudent CEO on this computer.")
     parser.add_argument("--demo", action="store_true", help="Use an isolated temporary database with fictional records.")
     network = parser.add_mutually_exclusive_group()
+    network.add_argument("--personal",action="store_true",help="Persistent local CEO workspace without a password, on this computer only.")
+    network.add_argument("--live",action="store_true",help="Local workspace starting empty on first use, saved separately from the demo and prior workspace.")
     network.add_argument("--survey-lan",action="store_true",help="Keep CEO on localhost and serve only public surveys over private Wi-Fi.")
     network.add_argument("--lan", action="store_true", help="Allow connections from the local network.")
     network.add_argument("--manager",action="store_true",help="Run the separate offline manager workspace on this computer.")
     parser.add_argument("--port", type=int)
     parser.add_argument("--data-dir", help="Private SQLite data directory.")
     parser.add_argument("--open", action="store_true", help="Open the local page in the default browser.")
+    parser.add_argument("--desktop", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--host-name", help="Additional DNS name to accept in LAN mode (omit port).")
     parser.add_argument("--cert", help="TLS certificate chain in PEM format.")
     parser.add_argument("--key", help="TLS private key in PEM format.")
     args = parser.parse_args()
+    if args.desktop and (not args.live or args.cert or args.port or args.open):
+        parser.error("Desktop mode requires the standard Live workspace.")
+    explicit_port = args.port is not None
+    if args.live:
+        if args.data_dir or args.demo:
+            parser.error("The live workspace has a dedicated data folder and cannot load demo records.")
+        args.personal = True
+        if args.port is None:
+            args.port = 8736
+    if args.personal and args.demo:
+        parser.error("The demo is temporary. Do not combine it with --personal.")
     if args.manager and args.demo:
         parser.error("The demo and manager workspaces are separate.")
     if args.port is None:
-        args.port = 8734 if args.manager else 8732
-    if args.data_dir is None:
-        args.data_dir = "~/.oyudent-manager" if args.manager else "~/.oyudent-budget"
+        args.port = 8735 if args.personal else (8734 if args.manager else 8732)
+    default_personal = args.personal and args.data_dir is None and not args.cert
+    if args.live:
+        args.data_dir = "~/.oyudent-ceo-live"
+    elif args.data_dir is None:
+        args.data_dir = "~/.oyudent-ceo-local" if args.personal else ("~/.oyudent-manager" if args.manager else "~/.oyudent-budget")
     args.lan = args.lan or args.survey_lan
     if bool(args.cert) != bool(args.key):
         parser.error("Use both --cert and --key together.")
@@ -779,9 +1027,35 @@ def main():
     if args.demo and args.lan:
         parser.error("The temporary demo is local only.")
     scratch = tempfile.TemporaryDirectory(prefix="oyudent-ceo-demo-") if args.demo else None
-    db_file = initialize(scratch.name if scratch else args.data_dir,manager=args.manager)
+    db_file = (initialize(args.data_dir, personal=True) if args.personal else
+               initialize(scratch.name if scratch else args.data_dir, manager=args.manager))
     host = "0.0.0.0" if args.lan else "127.0.0.1"
-    with ThreadingHTTPServer((host, args.port), Handler) as server:
+    # Keep older Live windows open during an upgrade. Only step past an
+    # identified older local Live release, never an unrelated service.
+    if args.live and (args.open or args.desktop) and default_personal and not explicit_port:
+        import versions
+        current_release = tuple(map(int, versions.VERSION.split(".")))
+        for port in range(8736, 8740):
+            running = local_release(port, live=True)
+            if args.desktop and running == versions.VERSION:
+                print(f"OYUDENT_REUSED http://127.0.0.1:{port}/", flush=True)
+                return
+            if running != "legacy" and not (
+                    re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6}){2}", running or "")
+                    and tuple(map(int, running.split("."))) < current_release):
+                break
+            args.port = port + 1
+        if args.port != 8736:
+            print("An older Live version is open. Use the updated window for this workspace.")
+    try:
+        listener = ThreadingHTTPServer((host, args.port), Handler)
+    except OSError as exc:
+        if default_personal and args.open and exc.errno == errno.EADDRINUSE and reopen_local(args.port, args.live):
+            return
+        raise
+    with listener as server:
+        server.default_personal = default_personal
+        server.live = args.live
         server.db_file, server.tls = db_file, bool(args.cert)
         server.lan, server.dns = args.lan, (args.host_name or "").lower()
         server.limits = RateLimit()
@@ -799,6 +1073,10 @@ def main():
         local = scheme + authority("127.0.0.1", args.port, server.tls) + "/"
         hosts = ([server.dns] if server.dns else []) + (local_ips() if args.lan else [])
         urls = [scheme + authority(h, args.port, server.tls) + "/" for h in hosts]
+        if not (args.manager or args.demo or args.survey_lan):
+            import worker_access
+            server.worker_access = worker_access.Access(db_file, ctx if server.tls else None)
+        server.personal = args.personal
         server.manager = args.manager
         server.surveys_only = args.survey_lan
         server.survey_urls = urls
@@ -806,7 +1084,9 @@ def main():
         import versions
         print("Oyudent Manager" if args.manager else "Oyudent CEO",versions.VERSION)
         print("Open on this computer for setup:", local)
-        if args.manager:
+        if args.personal:
+            print("Saved on this computer. Anyone with access to this Mac or PC can open it without a password.")
+        elif args.manager:
             print("Manager workspace on this computer only. Load the team file from your CEO.")
         elif args.survey_lan:
             print("Survey-only Wi-Fi mode. Manage the app via localhost. Keep this window open.")
@@ -828,6 +1108,17 @@ def main():
             print("Local access only. Restart with --lan to allow department devices.")
         print("Private database:", db_file)
         print("Leave this window open. Press Ctrl+C to stop.", flush=True)
+        if args.live:
+            from computers import Computers
+            server.computers = Computers(db_file)
+            from link_service import LinkService
+            server.link_service = LinkService(server.computers)
+            from backup_service import BackupService
+            server.backups = BackupService(db_file)
+            server.backups.start()
+        if args.desktop:
+            threading.Thread(target=server.link_service.resume, daemon=True).start()
+            print("OYUDENT_READY " + local, flush=True)
         if args.open:
             import webbrowser
             threading.Thread(target=webbrowser.open, args=(local,), daemon=True).start()
@@ -835,6 +1126,13 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             print("\nStopped.")
+        finally:
+            if getattr(server, "backups", None):
+                server.backups.stop()
+            if getattr(server, "link_service", None):
+                server.link_service.stop()
+            if getattr(server, "worker_access", None):
+                server.worker_access.stop()
 
 
 if __name__ == "__main__":

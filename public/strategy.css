@@ -73,3 +73,16 @@
   .st-week { width: 100%; flex-wrap: wrap; }
   .st-week select { width: 100%; }
 }
+
+.st-local .panel > .actions { color: var(--teal); gap: 10px; }
+.st-local .panel h2 { min-width: 0; }
+.st-local details { margin: 16px 0 0 9px; padding-left: 18px; border-left: 1px solid var(--line); }
+.st-local summary { margin: 0; padding: 6px 0; }
+.st-employee { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.st-employee > .ghost { flex: 1 1 210px; min-width: 0; justify-content: flex-start; text-align: left; gap: 10px; color: var(--ink); padding: 4px; }
+.st-employee .muted { display: block; font-weight: 400; }
+@media(max-width:560px) {
+  .st-local details { margin-left: 0; padding-left: 10px; }
+  .st-employee .actions { width: 100%; }
+  .st-employee .small { flex: 1 1 auto; }
+}

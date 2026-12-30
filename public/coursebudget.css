@@ -1,0 +1,59 @@
+/* Course budgets and the monthly cost overview */
+.cb,.cb *{min-width:0}
+.cb :is(h1,h2,td,strong,.muted){overflow-wrap:anywhere}
+.cb-select{display:grid;grid-template-columns:auto minmax(140px,580px);gap:14px;align-items:center;justify-content:start}
+.cb :is(input,select){max-width:100%;text-overflow:ellipsis}
+.cb input[type=month]{width:auto}
+.cb-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 0}
+.cb-summary>div{display:grid;gap:5px;align-content:start;border-inline-start:1px solid var(--line);padding:0 20px}
+.cb-summary>div:first-child{border:0}
+.cb-summary strong{font-size:clamp(18px,1.65vw,26px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cb .cb-paid,.yp-name button.yp-budget{color:var(--accent)}
+.yp-name button.yp-budget{background:color-mix(in srgb,var(--accent) 9%,transparent);padding:6px 9px;gap:5px;font-size:12px;border-radius:8px}
+.yp-name .yp-budget:hover{background:color-mix(in srgb,var(--accent) 17%,transparent)}
+.yp-grid .yp-month small{font-variant-numeric:tabular-nums}
+.cb small,.cb .muted,.cb-empty .muted{font-size:13px;color:var(--muted)}
+.cb td:nth-child(n+2),.cb th:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cb-line,.cb-cols{display:grid;grid-template-columns:minmax(160px,1.55fr) 1fr 1fr minmax(104px,.7fr) 32px;gap:12px;align-items:center;padding:7px 0}
+.cb-cols{font-weight:600}
+.cb-cols small:not(:first-child),.cb-line output,.cb input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.cb-line output{overflow-wrap:anywhere}
+.cb-line label small{display:none}
+.cb-line input{width:100%}
+.cb-line button{width:32px;height:32px;padding:6px;color:var(--muted)}
+.cb-line button:hover{color:#e56868}
+.cb-revenue{padding:16px;background:var(--soft);border-radius:14px;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:16px}
+.cb-revenue>div{display:grid;gap:8px;text-align:right}
+.cb-revenue b{font-size:18px;overflow-wrap:anywhere}
+.cb-empty{display:grid;place-items:center;text-align:center;gap:12px;padding:50px 24px}
+.cb-empty .ico{height:28px;width:28px;color:var(--accent)}
+.cb-empty button .ico{height:17px;width:17px;color:inherit}
+.cb-linked{scroll-margin-top:125px}
+.cb-linked iframe{display:block;border:1px solid var(--line);border-radius:12px;width:100%;height:72vh}
+.cb .tablewrap table{width:100%}
+.cb-body .panel{overflow:hidden}
+.su-assign .su-task button.su-by{max-width:100%}
+.wf-pane,.wf-catalog{scroll-margin-top:125px}
+.wf-list>button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 38%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+@media(max-width:1000px){
+ .cb-summary{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:15px;padding:15px 0}
+ .cb-summary>div:nth-child(odd){border:0}
+ .cb-summary>div{padding:0 14px}
+ .cb-line,.cb-cols{gap:8px;grid-template-columns:1.35fr 1fr 1fr .9fr 30px}
+}
+@media(max-width:720px){
+ .cb-cols{display:none}
+ .cb-line{grid-template-columns:1fr 1fr 32px;border-top:1px solid var(--line);padding:15px 0}
+ .cb-line>input{grid-row:1;grid-column:1/3}
+ .cb-line>button{grid-row:1;grid-column:3}
+ .cb-line label small{display:block;font-size:12px}
+ .cb-line label:nth-of-type(2){grid-column:2/-1}
+ .cb-line output{grid-column:1/-1;font-size:13px}
+ .cb-line output:before{content:"Balance  ";color:var(--muted)}
+ :lang(mn) .cb-line output:before{content:"Үлдэгдэл  "}
+ .cb-select{grid-template-columns:1fr;gap:7px}
+ .cb-revenue{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}
+ .cb-revenue>div{grid-column:1/-1}
+ .cb .panel{padding:14px}
+ .cb .row>.actions{flex-wrap:wrap}
+}

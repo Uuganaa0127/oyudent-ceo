@@ -1,4 +1,31 @@
-# Oyudent CEO 2.3.0 • Mac and Windows
+# Oyudent CEO 3.0.0 • Mac and Windows
+
+## One Mac and two Windows PCs
+
+Open **Oyudent Link** on your Mac, choose **Pair PCs** and follow [private setup](OYUDENT-LINK.md). Use **Oyudent Link Setup** on Windows to connect. The older Live-Windows launcher creates a separate database.
+
+## Daily work
+
+Choose **Daily briefing** to see the next seven days or compare the current and previous month. Use **Approvals** to decide requests. Choose **Backups** on the Live host to check the daily snapshot or create a manual recovery point.
+
+## Start on Command
+
+- **Command** opens the company mind map with **My to-do list** on the left. Select a branch to explore it. On a phone, tap **My to-do list** to jump below the map and the map icon beside the date to return.
+- Type a private task, optionally choose a due date and press Enter. Click its title to edit or delete it. Check it to finish, or uncheck it under **Done** to reopen it. Anyone using the same Live owner window shares that account’s list.
+- To link a task, select a map branch or private topic and choose **+ My task**. Enter the task and choose **Add**. Click the topic label under the task to return to the map. You can change or remove the link under **Map topic** when editing.
+- Open the floating **Apps** button, choose an app and select a function. Or type a function name such as **Timesheets** and press Enter to open the first match. The left menu shows that app’s functions. On a phone, tap **Menu** to open it. Click **Command** to return home.
+- Select the **bell** for deadlines and requests. Personal reminders appear up to seven days before the due date. Click your **initials** to refresh, change language or theme, or sign out when available.
+- **Planning → All tasks** shows team assignments. **Planning → Calendar & progress** shows project summaries and the course calendar. Recurring costs stay in **Monthly to-do**.
+- If Command asks for a restart, save work and close the previous Live server before running the new launcher. Restart worker access after signing back in.
+
+## Try the new screens in Demo
+
+- Open **Courses → Course budget**. Select the digital impressions workshop to compare its ₮2,100,000 plan with ₮1,400,000 paid. **Projects** has its own showroom project and checklist.
+- Open **Courses → Overseas agreements** and select the digital impressions workshop. Review the fictional teacher and staff drafts. **Word** saves a copy you can edit. Check the host, language and duties before using a draft.
+- Open **Events → Year plan** for the scanner open day. **AI agents → Report inbox** has the example after-event report and the combined agent report. The demo resets when you stop the demo server.
+- Open **Monthly to-do** and move forward a month. A recurring bill retains its planned cost and starts with zero paid. Compare both months under **Finance → Cost tracker**.
+- Under **Monthly to-do** compare the selected month with the previous month. Try **Locked only** to exclude draft pay. In **Finance → Bank slips** select **Expense map**, then choose Supplies & equipment to inspect the two payments. [Import instructions](BANK-INPUT.md).
+- Open **AI agents → Connect & report**. Review the saved Courses → Finance → Report example, then choose two agents and create a fresh report. [Read the guide](AGENT-REPORTS.md).
 
 ## Start here
 
@@ -6,12 +33,18 @@ Extract the full folder. The host computer needs Python 3.9 or newer with SQLite
 
 | Purpose | Mac | Windows |
 | --- | --- | --- |
+| Open the Live owner workspace | `Live-Mac.command` | `Live-Windows.cmd` |
 | Try fictional examples | `Demo-Mac.command` | `Demo-Windows.cmd` |
-| Use real records on this computer | `Start-Mac.command` | `Start-Windows.cmd` |
+| Save records locally without a password | `Start-Mac.command` | `Start-Windows.cmd` |
+| Sign in to the protected workspace | `Protected-Mac.command` | `Protected-Windows.cmd` |
 | Manage a team offline | `Manager-Mac.command` | `Manager-Windows.cmd` |
 | Collect answers from phones on your Wi-Fi | `Survey-LAN-Mac.command` | `Survey-LAN-Windows.cmd` |
 
-**New in 2.3** — [Manager files and staff planning](MANAGER.md) let a manager update a team offline and send the CEO one encrypted file for review. Launch Manager on the manager's computer. Use the normal Start launcher on the CEO computer.
+**Start** opens [the local app](http://127.0.0.1:8735/) without an account. Reopen the same launcher after restarting this computer. Use **Employees** for company and pay details, [Monthly tasks](MONTHLY.md) for to-do lists, and **Payroll → Monthly Excel** to export a month. Approve timesheets and choose **Use hours** for daily attendance rows.
+
+Anyone using this computer can view and edit the local records while the app is running. Close the server before backing up the entire `~/.oyudent-ceo-local` folder. Protected accounts, demo records and manager files are separate. Use **Protected** to reopen existing password-protected records.
+
+**New in 2.3** — [Manager files and staff planning](MANAGER.md) let a manager update a team offline and send the CEO one encrypted file for review. Launch Manager on the manager's computer. Use the Protected launcher on the CEO computer.
 
 **Employee tools** — [Employees and leave](EMPLOYEES.md), [roster import](ROSTER.md), [timesheet approval](TIMESHEETS.md), [budget upload](BUDGET-IMPORT.md) and [version history](EMPLOYEES.md#compare-and-restore). A pre-upgrade backup is created for existing records. See [upgrade and recovery](EMPLOYEES.md#upgrade-and-recovery).
 
@@ -23,9 +56,13 @@ Extract the full folder. The host computer needs Python 3.9 or newer with SQLite
 
 **Live workflow** — See [USER-GUIDE.md](USER-GUIDE.md) for the payroll formulas, the org chart and survey imports. Start with **Departments**, **People & org chart** and **Strategy & goals**. Use **Weekly forecasts** to check participation and blockers. Use **Decisions & reviews** to log decisions, risks, business process assessments and follow-up dates. These notes are CEO-only. Add a shared priority separately when a colleague needs to see a task. Weekly forecasts are entered by each person. The app sends no external reminders. The overview refreshes every minute while visible. Reopen a page or use Refresh for the latest records. Finish editing before changing language, refreshing or leaving a form.
 
-Only the owner sees the payroll register. Salary proration uses paid regular hours divided by scheduled hours. Enter overtime rates and verified tax, employee insurance and other deductions manually. Gross and net calculations round pay components to whole MNT. Review before locking. A locked record cannot be edited in this version. No bank or tax filing action is performed.
+Live normally opens on port 8736. If an older release is running, the launcher can open a port from 8737 to 8740 with the same Live database. Use the latest window for all edits.
 
-**Launcher alternatives** — Open Terminal or a command prompt in the unzipped folder. On macOS use `python3 -I server.py --open`. On Windows use `py -3 -I server.py --open`. Add `--demo --port 8733` for the temporary demo. For office sharing use HTTPS as described below.
+For timesheet corrections, open **Salary → Timesheets → Worker access** on the owner computer. Follow the [worker access guide](TIMESHEETS.md) to set a four-digit PIN for each employee. Workers use their employee code and PIN. Use the worker address displayed there on trusted office Wi-Fi. Keep the owner address private.
+
+Only the owner sees the payroll register. Set the month's working days and hours per day under **Salary → Payroll**. In **Salary → Employees**, review the daily meal rate, tax setting and optional fixed month-end payment. Use **Salary → Advances** to record any advance already paid. Check the calculation base, withholding estimate, paid advances and take-home amount before locking. Payroll rounds pay components to whole MNT. Locking is permanent. The app sends no payments or tax filings.
+
+**Launcher alternatives** — Open Terminal or a command prompt in the unzipped folder. For password-free access on macOS use `python3 -I server.py --open --personal`. On Windows use `py -3 -I server.py --open --personal`. Omit `--personal` to open the protected workspace. Add `--demo --port 8733` for the temporary demo. For office sharing use HTTPS as described below.
 
 ## Local Ollama reports
 
@@ -44,18 +81,20 @@ The first command only verifies and prints the report. The sample report contain
 
 ## Эхлэх заавар
 
-ZIP файлаа бүрэн задлаад дээрх хүснэгтээс өөрийн компьютерт тохирох файлыг нээнэ. **Demo** нь жишээ мэдээлэлтэй бөгөөд дахин асаахад өөрчлөлт арилна. Бодит мэдээллээ **Start** хувилбарт оруулна уу. Өмнөх Oyudent Budget хувилбарыг хааж, хэрэглэгчийн үндсэн хавтас дахь `.oyudent-budget` хавтсыг бүхэлд нь нөөцөлнө. Ижил компьютер, хэрэглэгчийн эрх, өгөгдлийн байршлаар шинэ хувилбарыг ажиллуулж хуучин эрхээрээ нэвтэрнэ.
+ZIP файлаа бүрэн задлаад дээрх хүснэгтээс өөрийн компьютерт тохирох файлыг нээнэ. **Demo** нь жишээ мэдээлэлтэй бөгөөд дахин асаахад өөрчлөлт арилна. **Start** нь нууц үггүйгээр [энэ компьютер дээр](http://127.0.0.1:8735/) нээгдэнэ. Мэдээлэл `~/.oyudent-ceo-local` хавтаст хадгалагдана. Дахин асаасны дараа **Start** файлыг нээнэ. Програм ажиллаж байх үед энэ компьютерийг ашиглаж буй хүн бүр мэдээллийг үзэж, өөрчилж чадна. **Ажилтан** хэсэгт компаниа сонгоод **Сарын ажлууд** хэсэгт ажил хуваарилна. Цалингийн бүртгэлээ хадгалсны дараа **Сарын Excel** товчийг дарна.
+
+Хуучин нууц үгтэй бүртгэлд **Protected** хувилбараар нэвтэрнэ. Өмнөх Oyudent Budget хувилбарыг хааж, хэрэглэгчийн үндсэн хавтас дахь `.oyudent-budget` хавтсыг бүхэлд нь нөөцөлнө. Ижил компьютер, хэрэглэгчийн эрх, өгөгдлийн байршлаар шинэ хувилбарыг ажиллуулж хуучин эрхээрээ нэвтэрнэ.
 
 **Сургалт, арга хэмжээ** хэсэгт төлөвлөсөн болон бодит ашиг, ирц, харилцагчдын тоо, саналын оноог харьцуулна. Баталсан цалингаас хуваарилсан дүнг захирал тусад нь харна. Нэг зардлыг давхар бүртгэхгүй. **Шийдвэр, үнэлгээ** хэсгийн тэмдэглэл зөвхөн захиралд харагдана. Багт хуваалцах ажлыг стратегийн хэсэгт оруулна. Цалин, бүтэц, санал асуулгын дэлгэрэнгүйг `USER-GUIDE.md` файлаас үзнэ үү.
 
 **Дотоод AI** хэсгээс JSON тайлан татна. Тайланд нэр, цалин, сэтгэгдэл, баримт орохгүй. Үндсэн компьютер дээр дотоод загвар суусан Ollama-г ажиллуулна. Үүлэн үйлчилгээг хаахын тулд Ollama-ийн `OLLAMA_NO_CLOUD=1` тохиргоог хийж, дахин асаана. Тайлангаа сонгож, **Дотоод загвар хайх** товчийг дараад загвар сонгож, асуултаа бичиж **Шинжлэх** товч дарна. Өөр компьютер ашиглавал `local_ollama.py` болон JSON тайлангаа л хуулна. Хариултыг санхүүгийн бүртгэлтэй тулгаж шалгана уу.
 
 
-## English
+## Protected setup in English
 
 **Set up one host computer.** Extract the entire ZIP on the Mac or Windows PC that will hold the records. Install [Python 3.9 or newer](https://www.python.org/downloads/) if needed. Staff only need a browser.
 
-1. Open `Start-Mac.command` or `Start-Windows.cmd`. These launchers allow access only on this computer. If the browser stays closed, visit [the local app](http://127.0.0.1:8732/).
+1. Open `Protected-Mac.command` or `Protected-Windows.cmd`. These launchers allow access only on this computer. If the browser stays closed, visit [the local app](http://127.0.0.1:8732/).
 2. Create the owner account with your name, email and a unique password of at least 10 characters. Keep this login private.
 3. To use other devices, stop the server with **Ctrl+C**, then restart it on the same computer under the same user account using one of the network options below.
 4. In **Departments**, enter a staff member’s department and email. Send that person the server’s network address and their single-use code privately. The code expires in 7 days. They join with that email, code, name and their own password. Each member sees their department’s budget records and company-wide strategy, priorities and profiles.
@@ -72,11 +111,11 @@ python3 server.py --lan --cert "CERT_PATH" --key "KEY_PATH" --host-name "HOST_NA
 
 Use the network address printed by the server on staff devices. Keep the host awake and server window open. Restrict TCP port 8732 to the office network. Never forward this port to the internet. To back up, stop the server and copy the entire `.oyudent-budget` folder from the host user’s home folder to protected storage.
 
-## Монгол
+## Нууц үгтэй горимын тохиргоо
 
 **Нэг үндсэн компьютер сонгоно уу.** Бүх бүртгэлийг хадгалах Mac эсвэл Windows компьютер дээр ZIP файлыг бүрэн задална. Шаардлагатай бол [Python 3.9 эсвэл түүнээс шинэ хувилбар](https://www.python.org/downloads/) суулгана. Ажилтнуудад зөвхөн вэб хөтөч хэрэгтэй.
 
-1. `Start-Mac.command` эсвэл `Start-Windows.cmd` файлыг нээнэ. Энэ горимд зөвхөн тухайн компьютерээс хандана. Хөтөч автоматаар нээгдэхгүй бол [аппыг эндээс нээнэ үү](http://127.0.0.1:8732/).
+1. `Protected-Mac.command` эсвэл `Protected-Windows.cmd` файлыг нээнэ. Энэ горимд зөвхөн тухайн компьютерээс хандана. Хөтөч автоматаар нээгдэхгүй бол [аппыг эндээс нээнэ үү](http://127.0.0.1:8732/).
 2. Нэр, цахим шуудан, 10-аас доошгүй тэмдэгттэй нууц үгээр удирдлагын эрхээ үүсгэнэ. Нэвтрэх мэдээллээ бусдад бүү дамжуулаарай.
 3. Бусад төхөөрөмжөөс хандахын тулд **Ctrl+C** дарж серверийг зогсооно. Үндсэн компьютерийнхээ ижил хэрэглэгчийн эрхээр доорх сүлжээний горимоос сонгон дахин асаана.
 4. **Departments** хэсэгт ажилтны хэлтэс, цахим шуудангийн хаягийг оруулна. Серверийн сүлжээний хаяг болон 7 хоногийн хүчинтэй нэг удаагийн кодыг тухайн ажилтанд хувийн сувгаар илгээнэ. Ажилтан урилга авсан хаяг, код, нэр, өөрийн нууц үгээр бүртгүүлнэ. Ажилтан өөрийн хэлтсийн төсөв, компанийн стратеги, зорилт болон ажилтнуудын танилцуулгыг харна.
@@ -91,7 +130,11 @@ Use the network address printed by the server on staff devices. Keep the host aw
 
 ## Reviewing a course or event
 
-1. Use **Plan a course**, then select **Course** or **Event**. Use **New request** for other purchases. **Try an example** pre-fills a fictional two-day course. Replace its figures before submitting.
+For separate checklists, costs, agreements and outcome reports, use the [planning guide](WORKFLOW.md), [overseas agreements](TRAVEL.md) and [after-course and after-event reports](REPORTS.md).
+
+For a formal spending request, use the following workflow.
+
+1. Open **Finance → Budget requests → New request**, then select **Course** or **Event**. **Try an example** pre-fills a fictional two-day course. Replace its figures before submitting.
 2. Enter paying attendees, free seats, the MNT fee per paying person and duration. Add a line for each instructor, employee or purchase. For a flat fee, set both multipliers to 1. For staff, multiply hours per day by days and hourly pay. For meals, check the number of diners, including staff, and the number of meals per person. Recheck all quantities after changing attendance or dates.
 3. **Overseas travel** adds flights and hotel rooms. Enter room nights and use the supplier’s currency. Enter how many MNT equal one foreign currency unit. The app rounds each converted line to the nearest whole tugrik. Include any other costs you want reflected in profit.
 4. Choose cash, connections, both or operations. For a relationship goal, record the number of new contacts you want, the intended partners, who will follow up and when. The app keeps relationship goals separate from cash profit.

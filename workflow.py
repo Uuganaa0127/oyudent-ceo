@@ -38,13 +38,85 @@ def state(db, user):
         out[row["section"]].append(record)
         if row["section"] == "tasks":
             pair = counts.setdefault(record["project"], [0, 0])
-            pair[0] += int(record["done"])
-            pair[1] += 1
+            checks = record.setdefault("checklist", [])
+            pair[0] += sum(step["done"] for step in checks) if checks else int(record["done"])
+            pair[1] += len(checks) or 1
+    _course_state(db,user,out)
     for project in out["projects"]:
         done, total = counts.get(project["id"], (0, 0))
+        project.update(completedSteps=done, totalSteps=total)
         project["progress"] = (100 * done // total if total
                                else 100 if project["status"] == "completed" else 0)
     return out
+
+
+def _finance(p, link=None):
+    """Only the CEO sees the local ledger. Linked receipts stay in their source ledger."""
+    source, allotment = link or ({}, 0)
+    linked = []
+    for exp in source.get("expenses", []):
+        if exp["void"]:
+            continue
+        linked.append(dict(id=exp["id"], title=exp["detail"], payee=exp["payee"], date=exp["date"],
+                           amount=exp["amount"], paid=exp["amount"], outstanding=0, linked=True,
+                           payments=[dict(amount=exp["amount"], date=exp["date"], note=exp["payee"])]))
+    expenses = source.get("expenses", [])
+    # Existing spending records can only be appended or voided.
+    source_rev = ("%s:%s:%s:%s:%s" % (source["id"],source["status"],source["approved"],
+                  len(expenses),len(linked))) if source else ""
+    planned = p.get("courseBudget", source.get("approved") or allotment)
+    items = []
+    for entry in p.get("courseCosts", []):
+        paid = sum(pay["amount"] for pay in entry["payments"])
+        items.append(dict(entry, paid=paid, outstanding=entry["amount"]-paid, linked=False))
+    items.extend(linked)
+    cost = sum(item["amount"] for item in items)
+    paid = sum(item["paid"] for item in items)
+    return dict(planned=planned, cost=cost, paid=paid, outstanding=cost-paid,
+                remaining=max(0,planned-cost), over=max(0,cost-planned),
+                linkedPaid=sum(x["amount"] for x in linked), items=items,
+                budgetId=source.get("id",""), sourceRev=source_rev)
+
+
+def _course_state(db, user, out):
+    proposals = {x["id"]:x["budget"] for x in out["proposals"] if x.get("budget")}
+    links = {}
+    for p in out["projects"]:
+        p.setdefault("budget", "")
+        p.setdefault("kind", "project")
+        key = p["budget"] or proposals.get(p["proposal"], "")
+        if key and key not in links:
+            row = db.execute("SELECT data,total FROM budgets WHERE id=? AND dept=?", (key,p["dept"])).fetchone()
+            if row:
+                source = json.loads(row[0])
+                if source["plan"]["kind"] in ("course", "event"):
+                    links[key] = (source,row[1])
+    # One course owns each expense link. Explicit plans take precedence over legacy
+    # proposal-backed projects, including when both reference the same budget.
+    claimed = set()
+    def mode(p):
+        return p.get("workType") or (p["kind"] if p["kind"] in ("course","event") else "")
+    for p in sorted(out["projects"],key=lambda x:mode(x) not in ("course","event")):
+        key = p["budget"] or proposals.get(p["proposal"], "")
+        link = links.get(key) if key not in claimed else None
+        if link and link[0]["plan"]["dept"] != p["dept"]:
+            link = None
+        p["courseDate"] = ""
+        p["courseBudgetId"] = ""
+        # Older versions stored every event as a course. Preserve the plan ID
+        # and linked payments while putting an event budget in Events.
+        p["isEvent"] = False
+        if mode(p) in ("course","event") or (link and not mode(p)):
+            p["isEvent"] = mode(p) == "event" or bool(link and link[0]["plan"]["kind"] == "event")
+            p["courseDate"] = p.get("plannedDate") or (p["due"] if mode(p) else link[0]["plan"]["date"])
+            if link:
+                p["courseBudgetId"] = key
+                claimed.add(key)
+            if user["admin"] and (p.get("courseCosts") or p.get("courseBudget")):
+                p["courseFinance"] = _finance(p, link)
+        # Never expose raw ledger data to staff, even for projects in their department.
+        p.pop("courseCosts",None)
+        p.pop("courseBudget",None)
 
 
 def _new(section, dept, user):
@@ -184,6 +256,120 @@ def _decision(db, user, body):
     return dict(_save(db, "proposals", p), project=project)
 
 
+def _assignee(db, user, body, dept):
+    """Private employees don't need a separate account for local planning."""
+    if not body.get("owner"):
+        return ""
+    if user["admin"]:
+        import hr
+        pid = srv.uid(body, "owner")
+        employee = hr.employee(db, pid)
+        if employee and (srv.is_personal(db) or employee["dept"] == dept):
+            return pid
+    return _person(db, body, dept)
+
+
+def _optional_due(body):
+    return _due(body) if body.get("due") else ""
+
+
+# Four editable to-dos, each with small, independently checkable steps.
+PREPARATION = (
+    (-28, ("Agree on the course", "Сургалтын хөтөлбөр батлах"),
+     ("Confirm instructor and dates", "Багш, огноог баталгаажуулах"),
+     ("Reserve the venue", "Танхим захиалах"),
+     ("Review budget and seat price", "Төсөв, суудлын үнэ хянах")),
+    (-14, ("Open registration", "Бүртгэл эхлүүлэх"),
+     ("Approve announcement", "Зар батлах"),
+     ("Set up the registration list", "Бүртгэлийн жагсаалт бэлдэх")),
+    (-1, ("Prepare the room", "Танхим бэлтгэх"),
+     ("Confirm attendees", "Оролцогчдыг баталгаажуулах"),
+     ("Prepare kits and handouts", "Багаж, тараах материал бэлтгэх"),
+     ("Test equipment", "Тоног төхөөрөмж шалгах")),
+    (2, ("Review the course", "Сургалтын үр дүнг дүгнэх"),
+     ("Collect feedback", "Санал авах"),
+     ("Record attendance, costs and income", "Ирц, зардал, орлого бүртгэх")),
+)
+
+
+EVENT_PREPARATION = (
+    (-21, ("Set the event plan","Арга хэмжээний төлөвлөгөө гаргах"),
+     ("Set goals and guest capacity","Зорилго, зочдын тоог тогтоох"),
+     ("Confirm venue and suppliers","Байршил, нийлүүлэгчээ батлах"),
+     ("Review the event budget","Арга хэмжээний төсөв хянах")),
+    (-10, ("Invite guests","Зочдод урилга хүргүүлэх"),
+     ("Prepare the invitation","Урилга бэлтгэх"),
+     ("Confirm registrations","Бүртгэл баталгаажуулах")),
+    (-1, ("Check the venue","Байршил шалгах"),
+     ("Test sound and displays","Дуу, дэлгэц шалгах"),
+     ("Brief the event team","Багт заавар өгөх"),
+     ("Prepare the guest list","Зочдын жагсаалт бэлтгэх")),
+    (2, ("Follow up after the event","Арга хэмжээний дараах ажил"),
+     ("Record attendance and expenses","Ирц, зардал бүртгэх"),
+     ("Prepare the event report","Арга хэмжээний тайлан бэлтгэх")),
+)
+
+
+def _plan_fields(item, body, is_event):
+    if "venue" in body:
+        item["venue"] = srv.field(body, "venue", False)
+    if "capacity" in body:
+        item["capacity"] = srv.amount(body, "capacity", 0, 1000000)
+    if "eventType" in body:
+        srv.check(is_event, "Select an event.")
+        item["eventType"] = srv.field(body, "eventType", False, 100)
+
+
+def _start(db, user, body):
+    srv.require_owner(user)
+    kind = body.get("kind", "project")
+    srv.check(kind in ("course", "event", "project"), "Choose a course, event or project.")
+    dept = srv.field(body, "dept", False) or user["dept"]
+    due = _optional_due(body)
+    starter = body.get("starter", "")
+    budget = srv.uid(body, "budget") if body.get("budget") else ""
+    if kind in ("course", "event"):
+        srv.check(due, "Choose the course or event date.")
+        srv.check(starter in ("", "en", "mn"), "Check the preparation language.")
+    else:
+        srv.check(not starter and not budget, "Only courses and events can use a checklist and budget link.")
+    if budget:
+        row = db.execute("SELECT data FROM budgets WHERE id=? AND dept=?", (budget, dept)).fetchone()
+        srv.check(row and json.loads(row[0])["plan"]["kind"] == kind,
+                  "Select a matching budget in the same department.")
+        links = state(db,user)["projects"]
+        srv.check(not any(r.get("courseBudgetId") == budget for r in links),
+                  "This budget already has a plan.", 409)
+    p = dict(_new("projects", dept, user), kind=kind, proposal="", budget=budget,
+             title=srv.field(body, "title"), owner=_assignee(db, user, body, dept) or user["id"],
+             due=due, status="active", outcome="")
+    if kind in ("event","course"):
+        _plan_fields(p, body, kind == "event")
+    result = _save(db, "projects", p)
+    if starter:
+        lang = int(starter == "mn")
+        base = dt.date.fromisoformat(due)
+        for offset, title, *steps in reversed(EVENT_PREPARATION if kind == "event" else PREPARATION):
+            try:
+                target = (base + dt.timedelta(days=offset)).isoformat()
+            except OverflowError:
+                raise srv.Problem("Choose a date with room for preparation and review.")
+            _task(db, user, dict(project=p["id"], title=title[lang], due=target,
+                                 checklist=[s[lang] for s in steps], offset=offset), starter=True)
+    return result
+
+
+def _checklist(body, task):
+    items = body.get("checklist")
+    if items is None:
+        return task.get("checklist", [])
+    srv.check(isinstance(items, list) and len(items) <= 60, "Enter up to 60 checklist steps.")
+    previous = {x["title"]:x["done"] for x in task.get("checklist", [])}
+    titles = [srv.field({"step":x}, "step") for x in items]
+    srv.check(len(set(titles)) == len(titles), "Each step should have a distinct name.")
+    return [dict(title=x, done=previous.get(x, False)) for x in titles]
+
+
 def _project(db, user, body):
     p = _load(db, user, "projects", body)
     _permit(user, p["owner"])
@@ -198,12 +384,39 @@ def _project(db, user, body):
                   "Finish the open tasks first. / Нээлттэй ажлуудаа дуусгана уу.", 409)
     if body.get("owner", p["owner"]) != p["owner"]:
         srv.require_owner(user)
-        p["owner"] = _person(db, body, p["dept"])
-    p.update(status=status, due=_due(body), outcome=srv.field(body, "outcome", status=="completed", 3000))
+        p["owner"] = _assignee(db, user, body, p["dept"]) or user["id"]
+    if not p["proposal"] and "title" in body:
+        p["title"] = srv.field(body, "title")
+    due = _optional_due(body) if "due" in body else p["due"]
+    srv.check(due or (not p["proposal"] and p.get("kind") not in ("course","event")), "Choose a date.")
+    if {"courseDate", "venue", "capacity", "eventType"} & body.keys():
+        current = next(x for x in state(db,user)["projects"] if x["id"] == p["id"])
+        srv.check(current["courseDate"], "Choose a course or event.")
+        _plan_fields(p, body, current["isEvent"])
+    if "courseDate" in body:
+        target_date = srv.date_field({"date":body["courseDate"]})
+        if p.get("kind") in ("course","event"):
+            due = target_date
+        else:
+            p["plannedDate"] = target_date
+    if p.get("kind") in ("course","event") and p.get("workType")!="project":
+        p.pop("plannedDate",None)
+    if due != p["due"] and p.get("kind") in ("course","event"):
+        # Only shift untouched template deadlines. Manual dates and completed steps stay put.
+        rows = db.execute("SELECT data FROM workflow_items WHERE project=? AND section='tasks'", (p["id"],)).fetchall()
+        for r in rows:
+            task = json.loads(r[0])
+            if "offset" in task and not task["done"]:
+                try:
+                    task["due"] = (dt.date.fromisoformat(due)+dt.timedelta(days=task["offset"])).isoformat()
+                except OverflowError:
+                    raise srv.Problem("Choose a date with room for preparation and review.")
+                _save(db, "tasks", task)
+    p.update(status=status, due=due, outcome=srv.field(body, "outcome", status=="completed" and bool(p["proposal"]), 3000))
     return _save(db, "projects", p)
 
 
-def _task(db, user, body, toggle=False):
+def _task(db, user, body, toggle=False, starter=False):
     task = _load(db, user, "tasks", body) if toggle or body.get("id") else None
     source = task if task else body
     meeting = _load(db, user, "meetings", source, "meeting") if source.get("meeting") else None
@@ -217,7 +430,16 @@ def _task(db, user, body, toggle=False):
     owners = ([meeting["author"]] if meeting else []) + ([project["owner"]] if project else [])
     if toggle:
         _permit(user, task["owner"], *owners)
-        task.update(done=not task["done"], completed="" if task["done"] else srv.now())
+        checks = task.get("checklist", [])
+        if "step" in body:
+            srv.check(checks, "No checklist on this task.")
+            step = checks[srv.amount(body, "step", 0, len(checks)-1)]
+            step["done"] = not step["done"]
+            done = all(item["done"] for item in checks)
+        else:
+            srv.check(not checks, "Check off the individual steps to complete this task.")
+            done = not task["done"]
+        task.update(done=done, completed=srv.now() if done else "")
     else:
         _permit(user, *owners)
         dept = (project or meeting)["dept"]
@@ -225,7 +447,19 @@ def _task(db, user, body, toggle=False):
             task = dict(_new("tasks", dept, user), project=project["id"] if project else "",
                         meeting=meeting["id"] if meeting else "", done=False, completed="")
         srv.check(not task["done"], "Reopen a completed task before editing.", 409)
-        task.update(title=srv.field(body, "title"), owner=_person(db, body, dept), due=_due(body))
+        checks = _checklist(body, task)
+        due = _optional_due(body) if "due" in body else task.get("due", "")
+        # Staff can retain a CEO-assigned private profile without accessing the HR directory.
+        owner = task.get("owner", "")
+        if body.get("owner", owner) != owner:
+            owner = _assignee(db, user, body, dept)
+        if starter:
+            task["offset"] = body["offset"]
+        elif due != task.get("due"):
+            task.pop("offset", None)
+        done = bool(checks) and all(step["done"] for step in checks)
+        task.update(title=srv.field(body, "title"), owner=owner, due=due,
+                    checklist=checks, done=done, completed=srv.now() if done else "")
     return _save(db, "tasks", task)
 
 
@@ -288,7 +522,7 @@ def _docx(db, user, body):
 
 def operate(db, user, body):
     srv.check(user, "Sign in first.", 401)
-    actions = {"proposal":_proposal, "decision":_decision, "reviewer":_reviewer, "project":_project,
+    actions = {"start":_start, "proposal":_proposal, "decision":_decision, "reviewer":_reviewer, "project":_project,
                "task":_task, "toggle":lambda d,u,b:_task(d,u,b,True), "meeting":_meeting,
                "agreement":_agreement, "docx":_docx}
     action = srv.field(body, "action").partition(".")[2]

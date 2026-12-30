@@ -7,12 +7,13 @@ const planned=b=>sum(b.plan.lines,l=>{
  [l.qty,l.factor,l.price,l.fx].forEach((v,i)=>{const k=i===3?10000:100;product*=BigInt(Math.round(v*k));divisor*=BigInt(k)});
  return Number((product+divisor/2n)/divisor);
 });
+CEO.plannedAmount=planned;
 let period=6;
 CEO.pages.overview=ctx=>{
  const {root,s,t,esc:e,money,num,go,icon,today,date}=ctx;
  const ceo=s.user.admin,req=s.requests,pend=req.filter(b=>b.status==='pending'),approved=req.filter(b=>b.approved);
  const total=sum(approved,b=>b.approved),actual=sum(approved,spent);
- const courses=approved.filter(b=>b.status==='closed'&&b.plan.kind!=='general');
+ const courses=approved.filter(b=>b.status==='closed'&&b.plan.kind==='course');
  const profit=sum(courses,b=>b.result.revenue-spent(b)),rev=sum(courses,b=>b.result.revenue);
  const st=s.strategy,goals=st.goals,week=st.checkins.filter(c=>c.week===st.week&&s.people.some(p=>p.id===c.owner));
  const expected=ceo?s.people.length:1;
@@ -37,14 +38,14 @@ CEO.pages.overview=ctx=>{
  root.innerHTML=`<div class="stack dash">
  <div class="row intro"><div><h1>${ceo?t('Executive overview','Удирдлагын тойм'):e(s.user.dept)}</h1>
  <p class="muted">${s.demo?t('Fictional data · Changes reset when you restart the demo.','Жишээ мэдээлэл · Дахин эхлүүлэхэд өөрчлөлт арилна.'):ceo?t('Company-wide results and decisions waiting for you.','Байгууллагын гүйцэтгэл, шийдвэр хүлээж буй хүсэлт.'):t('Your department’s budgets and company goals.','Танай хэлтсийн төсөв ба байгууллагын зорилго.')}</p></div>
- <div class="actions"><button data-to="budget" data-id="course">${icon('course')}${t('Plan a course','Сургалт төлөвлөх')}</button>
+ <div class="actions"><button data-to="${ceo?'yearplan':'coursebudget'}" data-id="${ceo?'new':''}">${icon('course')}${ceo?t('Plan a course','Сургалт төлөвлөх'):t('Course budget','Сургалтын төсөв')}</button>
  <button class="primary" data-to="budget" data-id="new">${icon('plus')}${t('New request','Шинэ хүсэлт')}</button></div></div>
  ${!req.length&&!goals.length?`<div class="panel row starter"><div><h2>${ceo?t('Set up your company','Байгууллагын тохиргоо'):t('Get started','Эхлэх')}</h2><p>${ceo?t('Invite your departments and publish your first company goal.','Хэлтсүүдээ урьж, эхний зорилгоо оруулна уу.'):t('Read the company vision and share this week’s forecast.','Компанийн чиглэлтэй танилцаж, долоо хоногийн төлвөө илгээнэ үү.')}</p></div>
  <div class="actions">${ceo?label('teams',t('Invite staff','Ажилтан урих')):label('weekly',t('Add forecast','Төлөв нэмэх'))}${label('strategy',t('Strategy','Стратеги'))}</div></div>`:''}
  <div class="grid4 metrics">
  ${card('budget','budget',t('Awaiting approval','Хүлээгдэж буй'),money(sum(pend,planned)),pend.length+' '+t('pending requests','хүсэлт'),'gold')}
  ${card('spend','spend',t('Actual spending','Бодит зарцуулалт'),money(actual),total?pct+'% '+t('of','/ ')+ ' '+money(total)+' '+t('approved','баталсан'):t('No approvals yet','Баталсан төсөв алга'),'jade')}
- ${card('course','course',t('Course & event profit','Сургалтын ашиг'),courses.length?money(profit):'—',courses.length+' '+t('closed','дууссан')+(rev?' · '+(100*profit/rev).toFixed(1)+'% '+t('margin','ашиг'):''),'blue')}
+ ${card('course','course',t('Closed course profit','Дууссан сургалтын ашиг'),courses.length?money(profit):'—',courses.length+' '+t('closed','дууссан')+(rev?' · '+(100*profit/rev).toFixed(1)+'% '+t('margin','ашиг'):''),'blue')}
  ${ceo?card('feedback','feedback',t('Net Promoter Score','Зөвлөмжийн оноо'),nps===null?'—':(nps>0?'+':'')+nps,voices.length+' '+t('customer responses','хариулт'),'lilac'):card('weekly','weekly',t('My forecast','Миний төлөв'),week.length?t('Sent','Илгээсэн'):t('Due','Хүлээгдэж байна'),date(st.week),'lilac')}
  </div>
  <div class="dash-pair">
@@ -85,10 +86,21 @@ CEO.pages.overview=ctx=>{
  }
  root.querySelector('.range').onchange=ev=>{period=+ev.target.value;bars()};bars()
 };
-CEO.pages.course=({s,root,t,esc:e,icon,money,num,go,date,csv,today})=>{
+CEO.pages.course=ctx=>results(ctx,false);
+CEO.pages.eventresults=ctx=>results(ctx,true);
+function results({s,root,t,esc:e,icon,money,num,go,date,csv,today},event){
+ const which=event?'event':'course',budgetTab=event?'eventbudget':'coursebudget';
  const admin=s.user.admin;
+ const local=admin?CEO.courseCalendar(s,which).calendar.filter(c=>c.p&&!c.budget).map(c=>({...c,v:CEO.courseMoney(s,c)})):[];
+ const localRows=local.map(c=>[c.title,c.day,c.p.progress+'%',c.v?.cost??'',c.v?.paid??'',c.v?.received??'',c.v?.actualNet??'']);
+ const localHead=[event?t('Event','Арга хэмжээ'):t('Course','Сургалт'),t('Date','Огноо'),t('Progress','Явц'),t('Planned cost','Төсөв'),t('Paid','Төлсөн'),t('Received','Орлого'),t('Net cash','Цэвэр мөнгөн дүн')];
+ const localPanel=local.length?`<section class="panel stack cb"><div class="row"><h2>${event?t('Event budgets','Арга хэмжээний төсөв'):t('Course budgets','Сургалтын төсөв')}</h2>
+   <button class="small" data-export-local>${icon('download')} CSV</button></div>
+   <div class="tablewrap"><table><thead><tr>${localHead.map(h=>'<th>'+h+'</th>').join('')}</tr></thead>
+    <tbody>${local.map(c=>`<tr><td><button class="small ghost" data-sheet="${c.p.id}">${e(c.title)}${icon('arrow')}</button></td><td>${date(c.day)}</td>
+     <td>${c.p.progress}%</td>${['cost','paid','received','actualNet'].map(k=>`<td>${c.v?money(c.v[k]):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`:'';
  const statuses={pending:t('Pending','Хүлээгдэж буй'),approved:t('Approved','Баталсан'),closed:t('Closed','Дууссан'),rejected:t('Rejected','Татгалзсан')};
- const data=s.requests.filter(b=>b.plan.kind!=='general').map(b=>{
+ const data=s.requests.filter(b=>b.plan.kind===which).map(b=>{
    const p=b.plan,r=b.result,income=p.fee*p.paid,planCost=planned(b),profit=income-planCost;
    const links=s.strategy.goals.filter(g=>g.budgets.includes(b.id));
    const surveys=(s.feedback.campaigns||[]).filter(c=>c.budget_id===b.id).map(c=>c.id);
@@ -103,7 +115,7 @@ CEO.pages.course=({s,root,t,esc:e,icon,money,num,go,date,csv,today})=>{
  const metric=(name,value,hint)=>`<div class="kpi"><small>${name}</small><strong>${value}</strong><small>${hint}</small></div>`;
  const cards=(rows)=>{
   const complete=rows.filter(x=>x.r),profit=sum(complete,x=>x.net),revenue=sum(complete,x=>x.r.revenue);
-  return metric(t('Cash profit','Мөнгөн ашиг'),complete.length?money(profit):'—',complete.length+' '+t('closed courses & events','дууссан арга хэмжээ'))+
+  return metric(t('Cash profit','Мөнгөн ашиг'),complete.length?money(profit):'—',complete.length+' '+t('closed','дууссан'))+
   metric(t('Actual margin','Ашгийн хувь'),margin(profit,revenue),money(revenue)+' '+t('revenue','орлого'))+
   metric(t('Attendees','Оролцогчид'),num(sum(complete,x=>x.participants)),num(sum(complete,x=>x.att))+' '+t('expected','төлөвлөсөн'))+
   metric(t('New contacts','Шинэ холбоо'),num(sum(complete,x=>x.r.contacts)),num(sum(complete,x=>x.p.targets))+' '+t('target','зорилт'));
@@ -138,21 +150,25 @@ CEO.pages.course=({s,root,t,esc:e,icon,money,num,go,date,csv,today})=>{
    ${admin&&surveysAvailable(b.id)?`<button data-campaign="${b.id}">${t('View feedback','Санал харах')}</button>`:''}</div></div></details>`;
  };
  function surveysAvailable(id){return s.feedback.campaigns.some(c=>c.budget_id===id)}
- root.innerHTML=`<div class="stack"><div class="row"><h1>${t('Courses & events','Сургалт, арга хэмжээ')}</h1><div class="actions"><button id="coursecsv">${icon('download')}CSV</button><button class="primary" id="plan">${icon('plus')}${t('Plan a course','Сургалт төлөвлөх')}</button></div></div>
- <div class="grid4">${cards(data)}</div>
- <div class="row"><p class="muted">${t('Totals cover closed events only. Expand a row to compare the plan with results.','Нийт дүнд дууссан арга хэмжээг оруулна. Дэлгэрэнгүйг дарж үзнэ үү.')}</p>
+ root.innerHTML=`<div class="stack"><div class="row"><h1>${event?t('Event results','Арга хэмжээний үр дүн'):t('Course results','Сургалтын үр дүн')}</h1><div class="actions"><button class="primary" id="plan">${icon('plus')}${admin?(event?t('Plan an event','Арга хэмжээ төлөвлөх'):t('Plan a course','Сургалт төлөвлөх')):t('Budget','Төсөв')}</button></div></div>
+ ${localPanel}
+ <div class="row" ${data.length?'':'hidden'}><h2>${t('Budget requests','Төсвийн хүсэлт')}</h2><button id="coursecsv">${icon('download')}CSV</button></div>
+ <div class="grid4" ${data.length?'':'hidden'}>${cards(data)}</div>
+ <div class="row" ${data.length?'':'hidden'}><p class="muted">${t('Totals cover closed records only. Expand a row to compare the plan with results.','Нийт дүнд дууссан арга хэмжээг оруулна. Дэлгэрэнгүйг дарж үзнэ үү.')}</p>
  <select aria-label="Status" class="range"><option value="">${t('All statuses','Бүх төлөв')}</option>${Object.entries(statuses).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
- <div id="course-list" class="stack"></div></div>`;
+ <div id="course-list" class="stack" ${!data.length&&local.length?'hidden':''}></div></div>`;
+ root.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>go(budgetTab,b.dataset.sheet));
+ if(local.length)root.querySelector('[data-export-local]').onclick=()=>csv((event?'Event-results-':'Course-results-')+today,[localHead,...localRows]);
  let shown=data;
  const redraw=()=>{
     const box=root.querySelector('#course-list');box.innerHTML=shown.map(build).join('')||`<p class="panel muted">${t('No matching courses or events.','Сургалт, арга хэмжээ байхгүй.')}</p>`;
-    box.querySelectorAll('[data-budget]').forEach(b=>b.onclick=()=>go('budget',b.dataset.budget));
+    box.querySelectorAll('[data-budget]').forEach(b=>b.onclick=()=>go(budgetTab,b.dataset.budget));
     box.querySelectorAll('[data-makeform]').forEach(b=>b.onclick=()=>go('forms',b.dataset.makeform));
     box.querySelectorAll('[data-campaign]').forEach(b=>b.onclick=()=>{CEO.feedbackBudget=b.dataset.campaign;go('feedback')});
  };
- root.querySelector('#plan').onclick=()=>go('budget','course');
+ root.querySelector('#plan').onclick=()=>admin?go(event?'events':'yearplan','new'):go(budgetTab);
  root.querySelector('select').onchange=ev=>{shown=data.filter(x=>!ev.target.value||x.b.status===ev.target.value);redraw()};
- root.querySelector('#coursecsv').onclick=()=>csv('Oyudent-Courses-'+today,[['Title','Department','Date','Status','Planned seats','Fee MNT','Planned revenue','Planned cost','Planned profit','Approved','Spent','Actual attendees','Actual revenue','Actual profit','Contact target','Actual contacts',...(admin?['NPS','Responses']:[])],
+ root.querySelector('#coursecsv').onclick=()=>csv((event?'Oyudent-Events-':'Oyudent-Courses-')+today,[['Title','Department','Date','Status','Planned seats','Fee MNT','Planned revenue','Planned cost','Planned profit','Approved','Spent','Actual attendees','Actual revenue','Actual profit','Contact target','Actual contacts',...(admin?['NPS','Responses']:[])],
  ...shown.map(x=>[x.p.title,x.p.dept,x.p.date,x.b.status,x.att,x.p.fee,x.income,x.planCost,x.profit,x.b.approved,x.actual,x.participants,x.r?.revenue,x.net,x.p.targets,x.r?.contacts,...(admin?[x.score,x.answers]:[])])]);redraw();
 };
 })();

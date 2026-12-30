@@ -56,3 +56,24 @@
   #wf-print h3{break-after:avoid}
   #wf-print .wf-task{break-inside:avoid}
 }
+.wf-main .wf-task{align-items:start;padding-block:12px}
+.wf-main .wf-task .wf-step{justify-content:start;align-items:start;width:fit-content;color:inherit;background:none;border:0;box-shadow:none;font:inherit;font-weight:600;text-align:left;gap:9px;padding:3px 0}
+.wf-main .wf-step span{display:inline-grid;place-content:center;width:17px;height:17px;flex:none;margin-top:1px;border:1.5px solid var(--muted);border-radius:5px}
+.wf-main .wf-step .ico{width:13px;height:13px}
+.wf-main .wf-step:hover span{border-color:var(--teal)}
+.wf-main .wf-step[aria-checked=true]{text-decoration:line-through;color:var(--muted)}
+.wf-main .wf-step[aria-checked=true] span{background:var(--teal);border-color:transparent;color:var(--paper)}
+.wf-main .wf-checklist{display:grid;gap:3px;padding-left:12px;border-left:2px solid var(--line);margin:6px 0}
+.wf-main .wf-checklist .wf-step{font-weight:450}
+.wf-main .wf-list .wf-progress{display:block;width:100%;height:5px}
+.wf-main .wf-progress>:is(span,div){height:100%;display:block;border-radius:8px;background:var(--accent,var(--teal))}
+.wf-main .wf-empty{justify-items:center;padding-inline:20px}
+.wf-form .wf-opt{display:flex;gap:12px;align-items:start;cursor:pointer}
+.wf-form .wf-opt input{width:16px;height:16px;flex:none;accent-color:var(--teal)}
+.wf-form .wf-opt small{display:block;padding-top:5px;font-weight:400;color:var(--muted)}
+.wf-form .wf-optional summary{cursor:pointer;color:var(--teal);font-size:13px;font-weight:600}
+.wf-form .wf-optional[open] summary{margin-bottom:14px}
+.wf-form .wf-optional{border-block:1px solid var(--line);padding-block:14px}
+.wf-main .wf-detail [hidden]{display:none}
+.wf-main .wf-task button{white-space:normal}
+@media(max-width:560px){.wf-main .wf-task{flex-wrap:wrap}.wf-main .wf-task>div{flex:1 1 200px}.wf-main .wf-task>button{padding:5px 0}}

@@ -1,6 +1,7 @@
 """Private employment records, account links, leave requests and pay defaults."""
 import datetime as dt
 import json
+import re
 import time
 import uuid
 
@@ -10,6 +11,21 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS employee (
     id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS employee_bank (
+    person TEXT PRIMARY KEY REFERENCES employee(id) ON DELETE CASCADE,
+    bank_name TEXT NOT NULL, bank_account TEXT NOT NULL
+);
+-- Keep worker authentication out of employee JSON, transfers and revision history.
+CREATE TABLE IF NOT EXISTS worker_pin (
+    person TEXT PRIMARY KEY REFERENCES employee(id) ON DELETE CASCADE,
+    salt BLOB NOT NULL, verifier BLOB NOT NULL, rounds INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS worker_pin_inactive AFTER UPDATE OF data ON employee
+WHEN json_extract(NEW.data,'$.active')=0
+BEGIN DELETE FROM worker_pin WHERE person=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS worker_pin_disabled AFTER UPDATE OF active,admin ON accounts
+WHEN NEW.active=0 OR NEW.admin=1
+BEGIN DELETE FROM worker_pin WHERE person=NEW.id; END;
 CREATE TABLE IF NOT EXISTS employee_invite (
     invitation TEXT PRIMARY KEY REFERENCES invites(id) ON DELETE CASCADE,
     person TEXT NOT NULL UNIQUE REFERENCES employee(id)
@@ -20,6 +36,7 @@ CREATE TABLE IF NOT EXISTS employee_leave (
 """
 CONTRACTS = ("full", "part", "contract", "intern")
 LEAVE = ("annual", "personal", "sick", "unpaid", "other")
+PAY_DEFAULTS = ("taxEnabled", "taxBase", "mealRate", "secondPayment")
 
 
 def employee(db, person_id):
@@ -46,9 +63,11 @@ def directory(db):
         if e["manual"]:
             records.setdefault(e["person"],dict(person=e["person"],name=e["name"],dept=e["dept"],
                                                active=True,rev=0,mode=e["mode"]))
+    personal = srv.is_personal(db)
     for row in db.execute("SELECT id,email,dept,name,admin,active FROM accounts"):
         key = row["id"]
-        if not row["active"] and key not in records:
+        # The local access identity is not an employee or payroll recipient.
+        if key not in records and (not row["active"] or (personal and row["admin"])):
             continue
         e = records.setdefault(key,dict(person=key,rev=0))
         e.update(account=True,admin=bool(row["admin"]),active=bool(row["active"]),
@@ -56,13 +75,62 @@ def directory(db):
     for r in db.execute("""SELECT person, email FROM employee_invite JOIN invites
                            ON invitation=invites.id WHERE expires>?""",(int(time.time()),)):
         records[r[0]]["invited"] = r[1]
+    for record in records.values():
+        record.setdefault("company", "")
     return list(records.values())
 
 
 def state(db,user):
     leaves = db.execute("SELECT data FROM employee_leave WHERE ? OR person=? ORDER BY rowid DESC",
                         (user["admin"],user["id"]))
-    return dict(records=directory(db) if user["admin"] else [],leave=[json.loads(row[0]) for row in leaves])
+    owner = bool(user["admin"] and not srv.is_manager(db))
+    result = dict(records=directory(db) if user["admin"] else [],leave=[json.loads(row[0]) for row in leaves],
+                  canScheduleAdvance=owner)
+    if owner:
+        # A new UI may be served by an older process that ignores this field.
+        result["canSetSecondPayment"] = True
+        for record in result["records"]:
+            record.setdefault("secondPayment", 0)
+        # Never put a full account in workspace state, directory records,
+        # version snapshots, payroll, or employee transfer files.
+        result["bankProfiles"] = {
+            key: dict(bankName=name, maskedAccount="•••• " + tail)
+            for key,name,tail in db.execute(
+                "SELECT person,bank_name,substr(bank_account,-4) FROM employee_bank")
+        }
+    return result
+
+
+def _save_bank(db, person, body):
+    if "bankName" not in body and "bankAccount" not in body:
+        return
+    srv.check("bankName" in body and "bankAccount" in body, "Enter both bank and account number.")
+    name = srv.field(body, "bankName", False, 120)
+    raw = srv.field(body, "bankAccount", False, 68)
+    if not name and not raw:
+        db.execute("DELETE FROM employee_bank WHERE person=?", (person,))
+        return
+    srv.check(name and name.isprintable(), "Enter a bank name.")
+    srv.check(re.fullmatch(r"[a-zA-Z0-9]+(?:[ -]+[a-zA-Z0-9]+)*", raw),
+              "Use letters, digits, spaces or hyphens for the account number.")
+    account = raw.replace(" ", "").replace("-", "").upper()
+    srv.check(re.fullmatch(r"[0-9]{6,34}|[A-Z]{2}[0-9]{2}[A-Z0-9]{6,30}", account),
+              "Check the account number or IBAN.")
+    db.execute("""INSERT INTO employee_bank(person,bank_name,bank_account) VALUES(?,?,?)
+               ON CONFLICT(person) DO UPDATE SET bank_name=excluded.bank_name,
+               bank_account=excluded.bank_account""", (person,name,account))
+
+
+def _bank_details(db, body):
+    srv.check(not srv.is_manager(db), "Bank details are private to the CEO.", 403)
+    person = srv.uid(body, "person")
+    row = db.execute("""SELECT bank_name,bank_account,employee.data
+                        FROM employee_bank JOIN employee ON employee.id=employee_bank.person
+                        WHERE employee_bank.person=?""",(person,)).fetchone()
+    srv.check(row, "Bank details not found.", 404)
+    srv.check(srv.amount(body, "rev", 1) == json.loads(row[2])["rev"],
+              "Employee changed. Refresh the employee record.", 409)
+    return dict(id=person, bankName=row[0], bankAccount=row[1])
 
 
 def _date(body,k):
@@ -86,11 +154,29 @@ def _save(db,body,*,new_id=None):
     code = srv.field(body,"code",limit=40)
     srv.check(not db.execute("SELECT 1 FROM employee WHERE code=? AND id<>?",(code.casefold(),key)).fetchone(),
               "Employee code is already in use.",409)
-    e = dict(person=key,code=code,dept=dept,name=name,active=active,rev=rev+1,updated=srv.now(),
+    # Manager transfers, roster imports and older clients omit CEO-only settings.
+    # Keep omitted values, including a legacy profile's manual (unset) mode.
+    srv.check(not any(k in body for k in PAY_DEFAULTS) or not srv.is_manager(db),
+              "Set private pay preferences in the CEO workspace.", 403)
+    company = (" ".join(srv.field(body,"company",False,120).split()) if "company" in body
+               else (old or {}).get("company",""))
+    srv.check(not company or not srv.is_manager(db), "Set the company in the CEO workspace.",403)
+    e = dict(person=key,code=code,dept=dept,name=name,company=company,active=active,rev=rev+1,updated=srv.now(),
              title=srv.field(body,"title",False,120),contract=srv.field(body,"contract"),
              start=_date(body,"start"),end=_date(body,"end"),mode=srv.field(body,"mode"),
              rate=srv.amount(body,"rate"),overtimeRate=srv.amount(body,"overtimeRate"),
              scheduled=srv.number(body,"scheduled",2,True),notes=srv.field(body,"notes",False,2000))
+    for k in PAY_DEFAULTS:
+        if k not in body:
+            if old and k in old:
+                e[k] = old[k]
+        elif k == "taxEnabled":
+            srv.check(type(body[k]) is bool, "Choose whether to withhold tax and insurance.")
+            e[k] = body[k]
+        else:
+            e[k] = srv.amount(body, k)
+    if "taxEnabled" in e:
+        e.setdefault("taxBase", 0)
     srv.check(e["contract"] in CONTRACTS and e["mode"] in ("monthly","hourly"),"Choose a contract and pay basis.")
     srv.check(e["scheduled"] <= 744, "Check scheduled hours.")
     srv.check(not e["end"] or not e["start"] or e["end"] >= e["start"],"Contract end precedes the start date.")
@@ -169,8 +255,23 @@ def operate(db,user,body):
     if body["action"] in ("hr.request","hr.review"):
         return _leave(db,user,body)
     srv.require_owner(user)
+    if body["action"]=="hr.bankDetails":
+        return _bank_details(db,body)
     if body["action"]=="hr.save":
-        return _save(db,body)
+        if "bankName" in body or "bankAccount" in body or "advancePlan" in body:
+            srv.check(not srv.is_manager(db), "Bank and advance settings are private to the CEO.", 403)
+        saved = _save(db,body)
+        _save_bank(db,saved["id"],body)
+        if "advancePlan" not in body:
+            return saved
+        # Keep the schedule in Monthly to-do. The employee and unpaid
+        # recurring task share a transaction, including duplicate checks.
+        plan = srv.obj(body["advancePlan"])
+        period = srv.field(plan, "period", limit=7)
+        amount = srv.amount(plan, "cost", 1)
+        task = srv.operate(db, user, dict(action="monthly.save", salaryAdvance=True,
+                          person=saved["id"], period=period, cost=amount, rev=0))
+        return dict(saved, advanceId=task["id"])
     if body["action"]=="hr.invite":
         return _invite(db,user,body)
     raise srv.Problem("Unknown HR action.")
@@ -181,6 +282,7 @@ def seed(db,people,budgets):
     for i,p in enumerate(people[1:],1):
         title = db.execute("SELECT data FROM strategy_profiles WHERE id=?", (p["id"],)).fetchone()
         _save(db,dict(person=p["id"],rev=0,code=f"OD-{i:03d}",title=json.loads(title[0])["title"] if title else "",
+                      company="Centech LLC" if i in (2,4,5) else "Oyudent LLC",
                       start="2025-06-01",mode="hourly" if i==2 else "monthly",contract="part" if i==2 else "full",
                       scheduled=168,rate=16000 if i==2 else 3200000-(i-1)*150000,overtimeRate=27000))
     _leave(db,people[3],dict(action="hr.request",start=str(today),end=str(today),kind="annual"))

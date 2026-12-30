@@ -1,0 +1,176 @@
+/* Oyudent · screen theme. Shared colours flow into individual workspaces and dialogs. */
+@media screen {
+  :root {
+    --cy-cyan:#52f3fc;
+    --cy-violet:#af91ff;
+    --cy-focus:#075cc4;
+    --cy-mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    --cy-type:"Avenir Next","Segoe UI Variable Display",system-ui,sans-serif;
+    --cy-grid:linear-gradient(90deg,#76c7fc08 1px,transparent 1px) center/32px 32px,
+              linear-gradient(#76c7fc08 1px,transparent 1px) center/32px 32px;
+  }
+  :root.night {
+    --paper:#060916; --card:#0e1529; --soft:#172342; --field:#090f21;
+    --ink:#eff6ff; --muted:#a6b5d2; --slate:#afbfdb; --line:#253451;
+    --edge:#374b70; --hover:#203359; --pale:#112d40;
+    --shadow:0 8px 28px #00041b33,inset 0 1px #eef8ff05;
+    --su-lit:var(--cy-cyan); --cy-focus:var(--cy-cyan);
+    --accent:var(--su-lit); --teal:var(--accent);
+  }
+  /* Define each hue on both the root (dialogs) and the corresponding app icon. */
+  .night [data-app=home] {--su-lit:var(--cy-cyan)}
+  :root.night[data-suite=projects],.night [data-app=projects] {--su-lit:#77b6ff}
+  :root.night[data-suite=courses],.night [data-app=courses] {--su-lit:#ba9bff}
+  :root.night[data-suite=events],.night [data-app=events] {--su-lit:#ff85b2}
+  :root.night[data-suite=monthly],.night [data-app=monthly] {--su-lit:#65e5ff}
+  :root.night[data-suite=hr],.night [data-app=hr] {--su-lit:#ffc477}
+  :root.night[data-suite=finance],.night [data-app=finance] {--su-lit:#50f1ca}
+  :root.night[data-suite=social],.night [data-app=social] {--su-lit:#f592ff}
+  :root.night[data-suite=agents],.night [data-app=agents] {--su-lit:#89a1ff}
+
+  .night body {
+    background:radial-gradient(ellipse at 92% 0,#5027ac21,transparent 45%),
+               radial-gradient(ellipse at 18% 15%,#0a9fd510,transparent 38%),
+               var(--cy-grid),var(--paper);
+    background-attachment:fixed;
+  }
+  .night ::selection {color:#f7fcff;background:#5055b3}
+  .night :is(h1,h2,h3,.su-brand,.kpi strong) {
+    font-family:var(--cy-type); letter-spacing:-.025em;
+  }
+  .night :is(.su-brand small,.eyebrow,.st-eyebrow,.demotag,kbd,.nm-center b) {
+    font-family:var(--cy-mono);
+  }
+  .night :is(.kpi,table,.su-year,.su-project,.su-tabs b) {font-variant-numeric:tabular-nums}
+  .night :is(.eyebrow,.st-eyebrow) {letter-spacing:.12em}
+  .night .good {color:#69f4c5}
+  .night .bad {color:#ff9cae}
+
+  /* Navigation rail and command bar */
+  .night .su-layout .su-dock {
+    background:radial-gradient(ellipse at top left,#0c405452,transparent 30%),
+               linear-gradient(175deg,#0b1023,#080c1c 66%,#120e29);
+    border-right-color:#263454;
+    box-shadow:8px 0 30px #00031629;
+  }
+  .night :is(.su-brand,.signin .brand) svg {filter:drop-shadow(0 0 9px #30dff544)}
+  .night :is(.su-brand,.signin .brand) svg rect {fill:var(--cy-cyan)}
+  .night :is(.su-brand,.signin .brand) svg path {stroke:#071326}
+  .night .su-brand small {color:var(--cy-cyan);letter-spacing:.25em}
+  .night .su-head {background:#0a1023;border-color:#28385a;box-shadow:0 5px 24px #02041547}
+  .night .su-head .topbar {background:linear-gradient(105deg,#0d192e,#0a1023 55%,#15112d)}
+  .night .su-event i {
+    border-radius:9px;
+    background:color-mix(in srgb,var(--accent) 10%,#0a1024);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 23%,transparent);
+  }
+  .night .su-head #finder {border-radius:8px;border-color:#304264}
+  .night .su-head #finder:hover {border-color:var(--accent)}
+  .night .topbar .lang {background:var(--field);border-color:var(--line)}
+  .night .lang .on {background:var(--soft);color:var(--accent)}
+  .night .su-tabs button[aria-current] {
+    background:linear-gradient(transparent 35%,color-mix(in srgb,var(--accent) 8%,transparent));
+    text-shadow:0 0 15px color-mix(in srgb,var(--accent) 28%,transparent);
+  }
+
+  /* Workspace illustration sits above a fine grid and circuit traces. */
+  .night .su-hero {
+    background:radial-gradient(ellipse at 83% 108%,#642deca1,transparent 47%),
+               radial-gradient(ellipse at 87% -25%,#067ea48c,transparent 47%),
+               linear-gradient(105deg,#0b1b36,#111937 50%,#161039);
+  }
+  .night .signin aside {background:var(--cy-grid),radial-gradient(ellipse at 90% 85%,#5b2bd67d,transparent 53%),linear-gradient(125deg,#0b344d,#111735 62%,#100d26)}
+  .night .signin aside p {color:#c1d3ef}
+  .night .signin aside .eyebrow {color:var(--cy-cyan)}
+  .night .su-hero {
+    border-radius:16px;
+    box-shadow:inset 0 0 0 1px #66c4ff57,inset 0 1px #7ff7ff38,0 12px 36px #0006194d;
+  }
+  .night .su-hero::before {
+    background:radial-gradient(circle,#8aeaff61 1px,transparent 1.4px) center/32px 32px,var(--cy-grid);
+    mask-image:linear-gradient(90deg,transparent 15%,#000 75%);
+  }
+  .night .su-hero::after {
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-2;
+    background:
+      linear-gradient(90deg,transparent,#56f4ff,transparent) 14% top/32% 2px no-repeat,
+      linear-gradient(90deg,transparent,#cc8aff,transparent) 89% bottom/42% 2px no-repeat,
+      radial-gradient(circle,#85faff 2px,transparent 3px) right 9% top 22%/8px 8px no-repeat,
+      linear-gradient(90deg,#57eaff9e,transparent) right 0 top 23%/9% 1px no-repeat,
+      radial-gradient(circle,#c6aaff 2px,transparent 3px) right 5% bottom 19%/8px 8px no-repeat,
+      linear-gradient(90deg,#cda7ff,transparent) right 0 bottom 20%/5.2% 1px no-repeat;
+  }
+  .night .su-hero-copy>div:first-child {font-family:var(--cy-mono);color:#9beeff;letter-spacing:.04em}
+  .night .su-hero-copy>div>.ico {color:var(--cy-cyan)}
+  .night .su-hero h1 {color:#f9fbff;letter-spacing:-.04em;font-weight:730}
+  .night .su-hero p {color:#cadbf6}
+  .night .su-illustration {filter:saturate(1.25) drop-shadow(0 6px 18px #4766ee48)}
+  .night .su-hero-actions button {border-radius:8px;background:#172955;border-color:#637bb3}
+  .night .su-hero-actions button:hover {background:#253e74}
+  .night :is(.su-layout,dialog,.signin) .primary,.night .su-hero-actions .su-light {
+    background:linear-gradient(110deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#cfecff));
+    border-color:var(--accent);color:#060f25;
+    box-shadow:0 3px 17px color-mix(in srgb,var(--accent) 13%,transparent);
+  }
+  .night .su-hero-actions .su-light:hover {background:#a6faff}
+  /* Keep larger data surfaces quiet. */
+  .night .su-layout :is(.panel,.kpi,.su-block) {border-radius:13px;box-shadow:var(--shadow)}
+  .night .su-layout :is(.kpi,.mt-totals>div) {
+    background:linear-gradient(130deg,color-mix(in srgb,var(--accent) 5%,var(--card)),var(--card) 65%);
+  }
+  .night .su-block :is(.su-project,.su-event):hover,
+  .night .mt-comparison-grid tbody tr:hover {background-color:#87b8ff09}
+  .night .su-year>div:last-child button[aria-current] {background:#112d42;box-shadow:inset 0 0 14px #35eeff0f}
+  .night :is(.su-project,.su-year) progress::-webkit-progress-value {background:linear-gradient(90deg,#658cff,var(--accent))}
+  .night :is(.su-project,.su-year) progress::-moz-progress-bar {background:linear-gradient(90deg,#658cff,var(--accent))}
+  .night .mt-comparison-grid thead th {background:#121f3a;color:#c5d3f1}
+  .night :is(.st-wrap .st-vision,.starter,.privacy,.forecast) {background:linear-gradient(110deg,#10304b,#1c1d43);border-color:#2c486b;color:#c0eeff}
+  .night :is(.ag-nav button,.ag-badge) {border-radius:9px}
+  .night dialog {border-color:#3f5579;box-shadow:0 24px 95px #000316c9,inset 0 1px #82ecff1c}
+  .night dialog::backdrop {background:#030515bd;backdrop-filter:blur(3px)}
+  .night .dialogtitle {background:linear-gradient(110deg,#11213c,#141734)}
+  .night #toast {background:#141f3a;color:var(--ink);box-shadow:inset 3px 0 var(--accent),0 7px 32px #00072273}
+  .night :is(input,select,textarea,progress) {accent-color:var(--accent)}
+  .night :is(input,textarea)::placeholder {color:#8fa1c2;opacity:1}
+
+  /* The map remains a dark canvas in both modes. No transforms on draggable nodes. */
+  .nm-shell .nm-console {--accent:var(--cy-cyan);--cy-focus:var(--cy-cyan);background:#090e20;border-color:#344768;border-radius:14px}
+  .nm-console :is(.nm-bar,.nm-foot,.nm-current,.nm-pairs) {background:#0e172e;border-color:#28385a}
+  .nm-console .nm-window {
+    background:radial-gradient(ellipse at center,#08c2e423,transparent 54%),
+               radial-gradient(ellipse at 85% 100%,#6722db22,transparent 52%),
+               radial-gradient(circle,#8fccfe33 .95px,transparent 1.15px) center/32px 32px,
+               var(--cy-grid),#070c1d;
+  }
+  .nm-console .nm-window::before {box-shadow:inset 0 0 55px #0205139e}
+  .nm-console .nm-orbit {border-color:#46e5fc49}
+  .nm-console .nm-orbit.wideorbit {border-color:#ae86ff36}
+  .nm-console .nm-center {
+    background:radial-gradient(circle,#184067,#101d3b 65%,#0b1332);
+    box-shadow:0 0 0 1px #6af2ff77,inset 0 0 30px #24e5ff29,0 0 65px #1dcaff31;
+  }
+  .nm-console .nm-center b {font-family:var(--cy-mono)}
+  .nm-console .nm-dial {filter:drop-shadow(0 0 5px #37ecfc4a)}
+  :root .nm-console .nm-card {
+    --rim:color-mix(in srgb,var(--tint) 44%,#20294b);
+    background:linear-gradient(115deg,color-mix(in srgb,var(--tint) 11%,#0d1730),#10152d 85%);
+    border-radius:11px;
+  }
+  .nm-console .nm-card i {border-radius:9px}
+  .nm-console .nm-lines .nm-halo {opacity:.09}
+
+  :root :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible,
+  :root .mt-picker:focus-within {outline:2px solid var(--cy-focus);outline-offset:3px}
+  :root .su-dock button:focus-visible {outline-color:var(--cy-cyan);outline-offset:-2px}
+  :root .su-tabs button:focus-visible {outline-offset:-2px}
+}
+@media screen and (max-width:600px) {
+  .night .su-hero-copy>div:first-child {letter-spacing:0;font-size:11px}
+  .night .su-hero h1 {line-height:1.12}
+  .night .su-hero p {text-shadow:0 1px 4px #0a1026}
+  .night .su-illustration {filter:saturate(1.18)}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .nm-center:hover span {transform:none}
+}

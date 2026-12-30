@@ -1,17 +1,49 @@
-@media screen{
-:root.night{--ink:#e3edfb;--slate:#a6bbd2;--line:#2c3e57;--teal:#6de1cb;--pale:#16313e;--shadow:none;color-scheme:dark;background:#0a101d;color:var(--ink)}
-.night body{background:#0a101d}.night .card,.night .kpi,.night button,.night .dialog,.night a.link{background:#111d2e;border-color:var(--line)}
-.night :is(.bare,.icon,.link,.requestTitle,.filters button,.wideentry,.tabs button){background:transparent}
-.night .bodycopy,.night .kpi>div,.night .field,.night .filters button,.night .tabs button,.night td,.night .toggle,.night .empty{color:#bacbe1}
-.night th,.night .pale,.night .tabs,.night .bar,.night .dept,.night tbody tr:hover,.night button:hover,.night .closed{background:#1b2a40;color:#c3d1e8}
-.night .primary,.night .dark{background:#69e3cb;color:#092828;border-color:#69e3cb}
-.night .green,.night .approved,.night .filters button.chosen,.night .tabs button.active,.night .typeicon,.night .purpose,.night .alert{color:#8debd8;background:#15343a}
-.night .purpose p,.night .code,.night .whatif,.night a.link{color:#8debd8}
-.night .banner{background:linear-gradient(115deg,#142d38,#103c49);border-color:#2d515d}.night .banner h2,.night .banner p,.night .banner .bare{color:#bdf7eb}
-.night .rejected,.night .danger:hover,.night .reject,.night .notice{background:#442b37;color:#ffb1ae;border-color:#763e4d}.night .loss{color:#ffaca6!important}
-.night .yellow,.night .pending,.night .filters em{background:#463523;color:#ffdc91}.night .blue,.night .typeicon.event{background:#233e5e;color:#98cafd}
-.night .purple,.night .typeicon.general{background:#352f56;color:#c7abff}
-.night input,.night textarea,.night select,.night .dialog select,.night input[readonly]{background-color:#0c1626;border-color:#324159;color:var(--ink)}
-.night input:read-only:not([type=checkbox]):not([type=file]):not([type=date]):not([type=number]){background:#0e1a29}
-.night th,.night td{border-color:var(--line)}.night .banner img{opacity:.91}
+/* Match the parent workspace while keeping the standalone budget print styles. */
+@media screen {
+  :root.night {
+    --ink:#eff6ff;--slate:#afbfdb;--line:#253451;--teal:#50f1ca;--pale:#112d40;
+    --shadow:0 8px 28px #00041b33,inset 0 1px #eef8ff05;
+    --paper:#060916;--card:#0e1529;--soft:#172342;--field:#090f21;--edge:#374b70;
+    color-scheme:dark;background:var(--paper);color:var(--ink);
+  }
+  .night body {
+    background:radial-gradient(ellipse at 92% 0,#5027ac21,transparent 45%),
+               linear-gradient(90deg,#76c7fc08 1px,transparent 1px) center/32px 32px,
+               linear-gradient(#76c7fc08 1px,transparent 1px) center/32px 32px,var(--paper);
+  }
+  .night :is(h1,h2,h3,.kpi strong) {font-family:"Avenir Next","Segoe UI Variable Display",system-ui,sans-serif;letter-spacing:-.025em}
+  .night :is(.kpi,table) {font-variant-numeric:tabular-nums}
+  .night :is(.card,.kpi,button,.dialog),.night a.link {background:var(--card);border-color:var(--line)}
+  .night :is(.card,.kpi) {border-radius:13px;box-shadow:var(--shadow)}
+  .night .kpi {background:linear-gradient(130deg,#112032,var(--card) 65%)}
+  .night .dialog {border-color:#3f5579;box-shadow:0 24px 95px #000316c9}
+  .night :is(.bare,.icon,.link,.requestTitle,.filters button,.wideentry,.tabs button) {background:transparent}
+  .night :is(.bodycopy,.kpi>div,.field,.filters button,.tabs button,td,.toggle,.empty) {color:#bacbe1}
+  .night :is(th,.pale,.tabs,.bar,.dept,tbody tr:hover,button:hover,.closed) {background:var(--soft);color:#c5d3f1}
+  .night .primary,.night .dark {
+    background:linear-gradient(110deg,#50f1ca,#83faff);color:#060f25;border-color:#50f1ca;
+    box-shadow:0 3px 17px #50f1ca21;
+  }
+  .night :is(.primary,.dark):hover {background:#9dffec;color:#060f25}
+  .night :is(.green,.approved,.filters button.chosen,.tabs button.active,.typeicon,.purpose,.alert) {color:#8afbe1;background:#103039}
+  .night :is(.purpose p,.code,.whatif,a.link) {color:#8afbe1}
+  .night .banner {
+    background:radial-gradient(ellipse at 85% 110%,#50289999,transparent 54%),linear-gradient(115deg,#0e3144,#131c3a);
+    border-color:#345576;
+  }
+  .night .banner :is(h2,p,.bare) {color:#ccf6ff}
+  .night :is(.rejected,.danger:hover,.reject,.notice) {background:#442337;color:#ffb1bc;border-color:#763e4d}
+  .night .loss {color:#ff9cae!important}
+  .night :is(.yellow,.pending,.filters em) {background:#463523;color:#ffdc91}
+  .night :is(.blue,.typeicon.event) {background:#23365e;color:#98cafd}
+  .night :is(.purple,.typeicon.general) {background:#322750;color:#c7abff}
+  .night :is(input,textarea,select,.dialog select,input[readonly]) {background-color:var(--field);border-color:var(--edge);color:var(--ink);accent-color:var(--teal)}
+  .night input:read-only:not([type=checkbox]):not([type=file]):not([type=date]):not([type=number]) {background:var(--card)}
+  .night th,.night td {border-color:var(--line)}
+  .night .banner img {opacity:.91}
+  :root :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible {outline:2px solid #075cc4;outline-offset:3px}
+  :root.night :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible {outline-color:#52f3fc}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

@@ -42,6 +42,122 @@ class EmployeeTests(unittest.TestCase):
         self.assertEqual(person["dept"],"Сургалт")
         self.assertNotIn("17009",server.dump(self.act(self.ceo,"executive.export").body))
 
+    def test_company_edit_and_legacy_client_preservation(self):
+        def company(key):
+            return next(r["company"] for r in self.app.state(self.ceo)["hr"]["records"]
+                        if r["person"] == key)
+        key=self.save(company="  Шинэ компани ХХК  ")
+        self.assertEqual(company(key),"Шинэ компани ХХК")
+        self.assertNotIn("Шинэ компани",server.dump(self.app.state(self.worker)))
+        self.save(person=key,rev=1,title="Sales lead")
+        self.assertEqual(company(key),"Шинэ компани ХХК")
+        self.save(400,person=key,rev=2,company="x"*121)
+        self.save(400,person=key,rev=2,company=[])
+        self.save(person=key,rev=2,company="Centech LLC")
+        self.assertEqual(company(key),"Centech LLC")
+        self.save(person=key,rev=3,company="")
+        self.assertEqual(company(key),"")
+
+    def test_private_tax_and_meal_defaults_are_optional_and_preserved(self):
+        key = self.save()
+        def profile():
+            return next(p for p in self.app.state(self.ceo)["hr"]["records"] if p["person"] == key)
+        fields = {"taxEnabled", "taxBase", "mealRate"}
+        self.assertTrue(fields.isdisjoint(profile()))
+        self.save(person=key, rev=1, title="Staff")
+        self.assertTrue(fields.isdisjoint(profile()))
+        prefs = dict(taxEnabled=True, taxBase=2231559, mealRate=10992)
+        self.save(person=key, rev=2, **prefs)
+        self.save(person=key, rev=3, title="New title")
+        self.assertEqual({k:profile()[k] for k in fields}, prefs)
+        for content in (self.app.state(self.worker), self.act(self.ceo, "executive.export").body):
+            self.assertNotIn("2231559", server.dump(content))
+            self.assertNotIn("mealRate", server.dump(content))
+        self.save(person=key, rev=4, taxEnabled=False, mealRate=0, taxBase=0)
+        self.save(person=key, rev=5)
+        self.assertIs(profile()["taxEnabled"], False)
+        self.assertEqual((profile()["mealRate"],profile()["taxBase"]), (0,0))
+        self.save(person=key, rev=6, taxEnabled=True)
+        self.assertEqual(profile()["taxBase"], 0)
+
+    def test_fixed_month_end_payment_is_optional_private_and_preserved(self):
+        key = self.save()
+
+        def amount():
+            directory = self.app.state(self.ceo)["hr"]
+            self.assertTrue(directory["canSetSecondPayment"])
+            return next(p["secondPayment"] for p in directory["records"] if p["person"] == key)
+
+        self.assertEqual(amount(), 0)
+        self.save(person=key, rev=1, secondPayment=755255)
+        self.assertEqual(amount(), 755255)
+        self.save(person=key, rev=2, title="New title")
+        self.assertEqual(amount(), 755255)
+        self.act(self.worker, "hr.save", 403, **self.data, secondPayment=755255)
+        for content in (self.app.state(self.worker), self.act(self.ceo, "executive.export").body):
+            self.assertNotIn("secondPayment", server.dump(content))
+            self.assertNotIn("755255", server.dump(content))
+        self.save(person=key, rev=3, secondPayment=0)
+        self.assertEqual(amount(), 0)
+
+    def test_invalid_pay_settings(self):
+        for value in (1, "false", None, {}):
+            self.save(400, taxEnabled=value)
+        for k in ("mealRate", "taxBase", "secondPayment"):
+            for value in (-1, 0.25, False, "10000", None, server.SAFE_INT + 1):
+                self.save(400, **{k:value})
+        key = self.save(taxEnabled=True, mealRate=10000)
+        record = next(p for p in self.app.state(self.ceo)["hr"]["records"] if p["person"] == key)
+        self.assertEqual(record["taxBase"], 0)
+
+    def test_private_pay_settings_stay_private_even_with_manager_pay_access(self):
+        key = self.save(taxEnabled=True, taxBase=2311222, mealRate=10999, secondPayment=755255)
+        packet = self.act(self.ceo, "exchange.issue", manager="Lead", dept="Sales", pay=True).body["packet"]
+        self.app.srv.db_file = server.initialize(Path(self.app.directory.name)/"manager", manager=True)
+        self.app.srv.manager = True
+        lead = self.app.owner()
+        result = self.app.send(dict(action="exchange.accept", packet=packet),
+                               path="/api/transfer", cookie=lead)
+        self.assertEqual(result.status, 200)
+        record = next(p for p in self.app.state(lead)["hr"]["records"] if p["person"] == key)
+        self.assertEqual(record["rate"], self.data["rate"])
+        self.assertTrue({"taxEnabled", "taxBase", "mealRate", "secondPayment"}.isdisjoint(record))
+        self.assertNotIn("canSetSecondPayment", self.app.state(lead)["hr"])
+        for k,v in (("taxEnabled", False), ("taxBase", 0), ("mealRate", 0), ("secondPayment", 0)):
+            self.act(lead, "hr.save", 403, **dict(self.data, person=key, rev=1, notes="", **{k:v}))
+
+    def test_company_import_and_optional_column(self):
+        from test_roster import HEADER, FIRST, SECOND, upload
+        table = HEADER.strip()+",Компани\n"+FIRST.strip()+",Oyudent LLC\n"+SECOND
+        file=upload(table)
+        result=self.act(self.ceo,"roster.preview",file=file).body
+        self.assertEqual([r["company"] for r in result["people"]],["Oyudent LLC",""])
+        self.act(self.ceo,"roster.import",409,file=upload(table.replace("Oyudent","Centech")),
+                 review=result["review"])
+        ids=self.act(self.ceo,"roster.import",file=file,review=result["review"]).body["ids"]
+        employees={r["person"]:r for r in self.app.state(self.ceo)["hr"]["records"]}
+        self.assertEqual([employees[key]["company"] for key in ids],["Oyudent LLC",""])
+        self.act(self.ceo,"roster.preview",400,file=upload(HEADER.strip()+",company,company\n"+FIRST))
+
+    def test_local_employee_to_payroll_across_restart(self):
+        directory=Path(self.app.directory.name)/"local"
+        self.app.srv.db_file=server.initialize(directory,personal=True)
+        self.app.srv.personal=True
+        self.app.srv.lan=False
+        self.app.srv.lan_url=""
+        self.assertEqual(self.app.state()["hr"]["records"],[])
+        key=self.act("","hr.save",**dict(self.data,company="Oyudent LLC")).body["id"]
+        self.act("","payroll.save",person=key,id=base.key(),version=0,period="2027-01",
+                 mode="hourly",rate=self.data["rate"],hours=10,overtime=0,overtimeRate=0,
+                 bonus=0,tax=0,insurance=0,other=0)
+        self.app.srv.db_file=server.initialize(directory,personal=True)
+        state=self.app.state()
+        self.assertEqual(len(state["hr"]["records"]),1)
+        person=state["hr"]["records"][0]
+        row=state["payroll"]["entries"][0]
+        self.assertEqual((person["person"],person["company"]),(key,"Oyudent LLC"))
+        self.assertEqual((row["person"],row["net"]),(key,170090))
+
     def test_sign_in_retains_existing_hours_without_disclosing_pay(self):
         key=self.save()
         self.act(self.ceo,"timesheets.submit",person=key,period="2027-01",rev=0,

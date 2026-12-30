@@ -4,7 +4,7 @@ Use the same release on both computers. Each computer needs Python 3.9 or later 
 
 ## 1. CEO creates a team file
 
-1. Open `Start-Mac.command` or `Start-Windows.cmd`. Sign in and open **Manager files**.
+1. Open `Protected-Mac.command` or `Protected-Windows.cmd`. Sign in and open **Manager files**.
 2. Enter the manager's name. Choose an existing department, **+ New department** for a new team, or **All departments**. The last option shares records across the company.
 3. Leave **Include pay rates** off unless the manager needs to see and propose changes to salary and overtime rates. The pay basis and expected monthly hours are always shared.
 4. Select **Prepare team file**, review the scope and choose **Download team file**. Save the code before closing. Give the manager the encrypted `.oyudent` file and send the code separately. Each download gets its own code. Verify the recipient directly.
@@ -52,7 +52,7 @@ Use the same release on both computers. Each computer needs Python 3.9 or later 
 
 ## Монгол заавар
 
-1. **Захирал** өөрийн компьютер дээр `Start-Mac.command` эсвэл `Start-Windows.cmd` файлыг нээнэ. **Менежерийн файл** хэсэгт менежерийн нэрийг бичиж, нэг хэлтэс эсвэл бүх хэлтсийг сонгоно. Цалингийн тарифыг зөвхөн шаардлагатай үед оруулна.
+1. **Захирал** өөрийн компьютер дээр `Protected-Mac.command` эсвэл `Protected-Windows.cmd` файлыг нээнэ. **Менежерийн файл** хэсэгт менежерийн нэрийг бичиж, нэг хэлтэс эсвэл бүх хэлтсийг сонгоно. Цалингийн тарифыг зөвхөн шаардлагатай үед оруулна.
 2. **Багийн файл бэлтгэх** → **Багийн файл татах** товчийг дарна. Шифрлэсэн `.oyudent` файл болон кодыг тусдаа сувгаар дамжуулна. Захирлын нууц үгийг өгөх шаардлагагүй.
 3. **Менежер** өөрийн компьютер дээр `Manager-Mac.command` эсвэл `Manager-Windows.cmd` файлыг нээж тусдаа эрх үүсгэнэ. Файл болон кодыг оруулж **Багийн файл шалгах** → **Багийн файл нээх** товчийг дарна.
 4. Ажилтны мэдээлэл, чөлөө, цагийн бүртгэл, ээлж, сургалт, гэрчилгээний хугацаа, төсөв, зарцуулалт, баримтыг бүртгэнэ. Ажлаа дуусмагц **Менежерийн файл** → **Бүх мэдээллийг экспортлох** товчийг дарна. Буцаах файл болон шинэ кодыг захиралд тусад нь өгнө.

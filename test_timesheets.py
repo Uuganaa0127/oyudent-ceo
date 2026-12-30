@@ -79,6 +79,48 @@ class TimesheetTests(unittest.TestCase):
         self.assertEqual(self.post('preview',file=mn,**self.params)['hours'],6.75)
         self.assertFalse(self.app.state(self.ceo)['timesheets']['sheets'])
 
+    def test_clock_hours_and_approval_history(self):
+        entries = [dict(date='2028-02-01', clockIn='08:40', clockOut='18:10',
+                        breakMinutes=30, overtime=1.5),
+                   dict(date='2028-02-02', clockIn='09:00', clockOut='09:01',
+                        breakMinutes=0, overtime=0),
+                   dict(date='2028-02-03', hours=8)]
+        preview = self.post('preview', rows=entries, **self.params)
+        self.assertEqual((preview['hours'], preview['overtime']), (15.52, 1.5))
+        self.assertNotIn('breakMinutes', preview['rows'][2])
+        key = self.post('submit', rows=preview['rows'], **self.params)['id']
+        self.post('approve', user=self.ceo, id=key, rev=1)
+        history = self.post('history', id=key)['versions']
+        self.assertEqual([r['status'] for r in history], ['approved', 'submitted'])
+        for version in history:
+            self.assertEqual(version['rows'], preview['rows'])
+            first = version['rows'][0]
+            self.assertEqual((first['clockIn'], first['clockOut'], first['breakMinutes'], first['hours']),
+                             ('08:40', '18:10', 30, 7.5))
+
+    def test_invalid_clock_entries(self):
+        row = dict(date='2028-02-01', clockIn='08:00', clockOut='16:00', breakMinutes=30, overtime=1)
+        for bad in (dict(clockIn=''), dict(clockIn='8:00'), dict(clockOut='24:00'), dict(clockOut='16:60'),
+                    dict(clockOut='08:00'), dict(clockOut='07:00'), dict(breakMinutes=480),
+                    dict(breakMinutes=1.2), dict(breakMinutes=-1), dict(breakMinutes=True),
+                    dict(breakMinutes=None), dict(overtime=7.51), dict(hours=8),
+                    dict(clockIn='', clockOut='', hours=7)):
+            with self.subTest(changes=bad):
+                self.post('preview', 400, rows=[{**row, **bad}], **self.params)
+        row.pop('breakMinutes')
+        self.post('preview', 400, rows=[row], **self.params)
+
+    def test_multi_budget_clock_times(self):
+        key = base.key()
+        self.app.act(self.staff, 'submit', id=key, plan=base.sample())
+        self.app.act(self.ceo, 'decide', id=key, status='approved', approved=100000)
+        rows = [dict(date='2028-02-29', clockIn='09:00', clockOut='12:00', breakMinutes=0),
+                dict(date='2028-02-29', clockIn='11:59', clockOut='18:00', breakMinutes=30, budgetId=key)]
+        self.post('preview', 400, rows=rows, **self.params)
+        rows[1]['clockIn'] = '12:00'
+        result = self.post('preview', rows=rows, **self.params)
+        self.assertEqual((result['hours'], result['days']), (8.5, 1))
+
     def test_budget_scope_daily_limit(self):
         key=base.key()
         self.app.act(self.staff,'submit',id=key,plan=base.sample())

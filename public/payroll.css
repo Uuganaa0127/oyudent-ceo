@@ -4,8 +4,28 @@
 .pay-page .panel, .pay-page .stack, .pay-page label, .pay-page .grid2 > div { min-width:0; }
 .pay-page td small { display:block; color:var(--slate,#637786); }
 .pay-page .pay-value { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pay-register :is(td,th){padding:12px 9px}
+.pay-register :is(td,th):not(:first-child){text-align:right}
+.pay-register td:first-child{min-width:120px;overflow-wrap:anywhere}
+.pay-excel-group,.pay-person-actions{display:flex;align-items:center}
+.pay-excel-group{max-width:100%;align-items:stretch}
+.pay-excel-group #pay-excel-month{border-radius:9px 0 0 9px;color:var(--teal)}
+.pay-excel-group #pay-excel{padding-inline:9px;border-radius:0 9px 9px 0;border-left:0}
+.pay-excel-group #pay-excel .ico{transform:rotate(90deg)}
+.pay-person-actions{gap:5px;flex-wrap:wrap;margin-top:5px}
+.pay-person-actions button.small{font-size:12px;padding:4px 5px;gap:4px}
+.pay-person-actions button .ico{width:14px;height:14px}
+[data-excel-name]{overflow-wrap:anywhere}
+.pay-register td small{font-size:11px;margin-top:5px}
+.pay-register .pay-value b{color:var(--teal)}
+.pay-register tbody tr:hover{background:color-mix(in srgb,var(--teal) 5%,transparent)}
+@media(max-width:760px){.pay-register :is(td,th):first-child{position:sticky;left:0;max-width:32vw;background:var(--card,#fff);box-shadow:1px 0 var(--line)}}
 .pay-page .kpi strong { font-size:clamp(1.15rem,2vw,1.65rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .pay-page .kpi small { display:block; }
+.pay-page .pay-advance { padding:14px; border:1px solid var(--line,#dfebea);
+  border-left:3px solid var(--teal,#007668); border-radius:12px; background:var(--pale,#eff8f5); }
+.pay-page .pay-advance small { display:block; margin-top:8px; line-height:1.5; }
+.pay-page [name=advance]:read-only { font-weight:700; color:var(--teal,#007668); }
 .pay-empty { text-align:center; background:var(--pale,#eff8f5); padding:32px 16px; border-radius:12px; }
 .pay-empty p { margin-top:5px; color:var(--slate,#637786); }
 .pay-line { display:flex; gap:8px; justify-content:space-between; align-items:baseline; padding:7px 0;
@@ -29,4 +49,19 @@
   body > #pay-print-only { display:grid !important; gap:14px; border:none; box-shadow:none; font-size:11pt; padding:0; }
   #pay-print-only .grid2 { display:grid !important; grid-template-columns:1fr 1fr; gap:22px; }
   #pay-print-only .pay-line { break-inside:avoid; }
+  #pay-print-only [data-pay-task] { display:none; }
 }
+.pay-page .pay-calendar,.pay-page .pay-schedule {gap:12px}
+.pay-calendar [data-calendar-total],.pay-page [data-day-hint],.pay-page [data-meal-hint] {color:var(--teal);font-variant-numeric:tabular-nums}
+.pay-plan-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:14px;align-items:end}
+.pay-page .pay-schedule,.pay-page [data-tax-info]:not(:empty) {padding:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--teal) 4%,transparent);border-radius:12px}
+.pay-page .pay-check{flex-direction:row;align-items:center;gap:9px;font-size:14px;cursor:pointer}
+.pay-check input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}
+.pay-page [data-tax-info]:empty {display:none}
+.pay-page #pay-form input[readonly] {color:var(--teal);font-weight:650;border-style:dashed}
+.pay-breakdown .row {margin-bottom:8px}
+.pay-breakdown .muted {display:block;margin-block:8px}
+.pay-breakdown .pay-line,.pay-calendar {font-variant-numeric:tabular-nums}
+@media(max-width:800px){.pay-plan-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pay-plan-row button{grid-column:1/-1}}
+@media(max-width:460px){.pay-plan-row{grid-template-columns:1fr}.pay-page .pay-schedule,.pay-page [data-tax-info]:not(:empty){padding:10px}.pay-page .pay-line{font-size:13px}}
+@media print{#pay-print-only .pay-breakdown{break-inside:avoid}#pay-print-only .pay-line{padding:4px 0}}

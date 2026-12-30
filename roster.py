@@ -19,6 +19,7 @@ COLUMNS = {
     "rate": ("rate", "үнэлгээ", "үндсэн цалин"),
     "scheduled": ("scheduled", "scheduled hours", "төлөвлөсөн цаг"),
     "overtimeRate": ("overtimerate", "overtime rate", "илүү цагийн үнэлгээ"),
+    "company": ("company", "employer", "компани", "байгууллага"),
 }
 
 
@@ -38,6 +39,8 @@ def _parse(raw):
     record = {k: srv.field(raw, k, k != "title", limit)
               for k, limit in (("code", 40), ("name", 240), ("dept", 240), ("title", 120))}
     record["start"] = srv.date_field(dict(date=raw["start"]))
+    if "company" in raw:
+        record["company"] = srv.field(raw,"company",False,120)
     contract, mode = _key(raw["contract"]), _key(raw["mode"])
     record["contract"] = {"full-time":"full", "part-time":"part", "бүтэн":"full",
                           "full time":"full", "part time":"part", "contractor":"contract",
@@ -59,8 +62,11 @@ def _parse(raw):
 def _people(db, rows):
     labels = {k: field for field, names in COLUMNS.items() for k in names}
     keys = [labels.get(_key(k).replace("_", " ")) for k in rows[0]]
-    srv.check(len(keys) == len(COLUMNS) and set(keys) == set(COLUMNS),
-              "Use the ten column headings from the employee template.")
+    required = set(COLUMNS) - {"company"}
+    srv.check(len(keys) == len(set(keys)) and set(keys) in (required, set(COLUMNS)),
+              "Use the employee template headings. Company is optional.")
+    srv.check("company" not in keys or not srv.is_manager(db),
+              "Use the ten-column manager template. Set the company in the CEO workspace.",403)
     srv.check(1 <= len(rows)-1 <= 200, "Import 1 to 200 new employees at a time.")
     existing = hr.directory(db)
     codes = {_key(e["code"]) for e in existing if e.get("code")}

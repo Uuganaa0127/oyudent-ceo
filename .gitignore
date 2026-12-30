@@ -42,3 +42,9 @@ Thumbs.db
 # Offline manager packages
 *.oyudent
 .oyudent-manager/
+
+.oyudent-ceo-local/
+!source/salary-layout.xlsx
+!source/salary-styles.xlsx
+packaging/macos/build/
+packaging/windows/*.exe

@@ -59,7 +59,8 @@ class AppTests(unittest.TestCase):
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
 
-    def send(self, data=None, path=None, cookie="", remote=False, origin=None, host=None, mime="application/json"):
+    def send(self, data=None, path=None, cookie="", remote=False, origin=None, host=None, mime="application/json",
+             revision=None):
         ip = "192.168.1.5" if remote else "127.0.0.1"
         host = host or ip + ":8732"
         payload = json.dumps(data).encode() if data is not None else b""
@@ -68,6 +69,8 @@ class AppTests(unittest.TestCase):
         tags = [f"{method} {path} HTTP/1.1", "Host: " + host]
         if cookie:
             tags.append("Cookie: " + cookie)
+        if revision is not None:
+            tags.append("X-Oyudent-Revision: " + str(revision))
         if data is not None:
             tags += ["Content-Type: " + mime, "Content-Length: " + str(len(payload))]
             if origin is None:

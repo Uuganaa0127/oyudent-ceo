@@ -17,7 +17,7 @@ popd
 pause
 exit /b 1
 :launch
-%PYTHON% -I server.py --open
+%PYTHON% -I server.py --open --personal
 set "RESULT=%ERRORLEVEL%"
 popd
 if not "%RESULT%"=="0" pause

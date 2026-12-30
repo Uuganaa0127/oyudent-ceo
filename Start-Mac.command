@@ -3,7 +3,7 @@
 cd -- "${0:A:h}" || exit 1
 for interpreter in /opt/homebrew/bin/python3 /usr/local/bin/python3 python3 python; do
   if "$interpreter" -I -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3,9))' >/dev/null 2>&1; then
-    "$interpreter" -I server.py --open
+    "$interpreter" -I server.py --open --personal
     result=$?
     if (( result != 0 && result != 130 )); then
       read -r 'reply?Press Return to close.'

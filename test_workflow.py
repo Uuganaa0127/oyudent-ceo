@@ -151,5 +151,94 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.visible("agreements")[0]["status"],"draft")
 
 
+    def test_quick_start_with_optional_fields_and_progress(self):
+        self.call(self.a, "start", 403, title="Outside the proposal route")
+        self.call(self.ceo, "start", 400, title=" ")
+        pid = self.call(self.ceo, "start", title="Open day")["id"]
+        self.assertFalse(self.visible("proposals"))
+        project = self.visible("projects")[0]
+        self.assertEqual((project["owner"], project["due"], project["progress"]), (self.uid(self.ceo), "", 0))
+        one = self.call(self.ceo, "task", project=pid, title="Order kits")
+        two = self.call(self.ceo, "task", project=pid, title="Set up", checklist=["Cable", "Router"])
+        self.call(self.ceo, "task", 400, project=pid, title="Unsafe", checklist=[{"done": True}])
+        self.call(self.ceo, "task", 400, project=pid, title="Repeat", checklist=["A", " A "])
+        self.call(self.ceo, "toggle", 400, **two)
+        self.call(self.ceo, "toggle", 400, step=2, **two)
+        self.call(self.ceo, "toggle", **one)
+        self.assertEqual(self.visible("projects")[0]["progress"], 33)
+        checked = self.call(self.ceo, "toggle", step=0, **two)
+        self.call(self.ceo, "toggle", 409, step=0, **two)
+        self.assertEqual(self.visible("projects")[0]["progress"], 66)
+        edited = self.call(self.ceo, "task", title="Equipment", checklist=["Router", "Cable"], **checked)
+        self.assertEqual([s["done"] for s in self.visible("tasks")[0]["checklist"]], [False, True])
+        done = self.call(self.ceo, "toggle", step=0, **edited)
+        self.assertEqual(self.visible("projects")[0]["progress"], 100)
+        self.assertTrue(self.visible("tasks")[0]["completed"])
+        self.call(self.ceo, "toggle", step=1, **done)
+        self.assertFalse(self.visible("tasks")[0]["done"])
+        self.call(self.ceo, "project", 409, id=pid, status="completed", rev=1)
+
+    def test_course_template_and_reschedule(self):
+        bid = test_server.key()
+        plan = test_server.sample()
+        self.act(self.a, "submit", plan=plan, id=bid)
+        data = dict(kind="course", title="Practice", starter="mn", budget=bid, dept=plan["dept"])
+        self.call(self.ceo, "start", 400, **data)
+        self.call(self.ceo, "start", 400, due="2027-02-29", **data)
+        project = self.call(self.ceo, "start", due="2028-02-29", **data)
+        self.call(self.ceo, "start", 409, due="2028-02-29", **data)
+        self.assertEqual(self.state(self.ceo)["requests"][0]["status"], "pending")
+        self.assertEqual(self.visible("projects")[0]["totalSteps"], 10)
+        initial = self.visible("tasks")
+        self.assertEqual([a["due"] for a in initial], ["2028-02-01","2028-02-15","2028-02-28","2028-03-02"])
+        self.assertFalse(self.visible("tasks", self.c))
+        one = initial[0]
+        self.call(self.b, "toggle", 403, step=0, id=one["id"], rev=1)
+        self.call(self.ceo, "task", title=one["title"], due="2028-02-05", owner=self.uid(self.b), id=one["id"], rev=1)
+        self.call(self.b, "toggle", step=0, id=one["id"], rev=2)
+        self.assertEqual(self.visible("projects")[0]["progress"], 10)
+        self.call(self.ceo, "project", status="active", due="2029-01-01", **project)
+        self.assertEqual([a["due"] for a in self.visible("tasks")], ["2028-02-05","2028-12-18","2028-12-31","2029-01-03"])
+        self.call(self.ceo, "toggle", 409, id=initial[1]["id"], rev=1, step=0)
+
+    def test_staff_edits_keep_private_assignee_and_deadline(self):
+        project = self.project()
+        def employee(code):
+            return self.act(self.ceo, "hr.save", code=code, name="Private " + code, dept=self.payload["dept"],
+                            contract="full", mode="monthly", rate=0, overtimeRate=0, scheduled=0, rev=0).body["id"]
+        original, other = employee("T-1"), employee("T-2")
+        task = self.call(self.ceo, "task", project=project, title="Reserve room",
+                         owner=original, due="2027-01-03", checklist=["Confirm capacity"])
+        self.assertFalse(self.state(self.a)["hr"]["records"])
+        self.call(self.b, "task", 403, title="No permission", owner=original, **task)
+        task = self.call(self.a, "task", title="Reserve room A", owner=original, **task)
+        task = self.call(self.a, "task", title="Reserve room B", **task)
+        saved = self.visible("tasks")[0]
+        self.assertEqual((saved["owner"], saved["due"], saved["title"]), (original, "2027-01-03", "Reserve room B"))
+        self.assertEqual(saved["checklist"], [dict(title="Confirm capacity", done=False)])
+        self.call(self.a, "task", 400, title="Cannot assign a new private profile", owner=other, **task)
+        self.call(self.a, "task", title="Reserve room C", owner="", due="", **task)
+        cleared = self.visible("tasks")[0]
+        self.assertEqual((cleared["owner"], cleared["due"]), ("", ""))
+
+    def test_assign_to_local_hr_without_account(self):
+        import server
+        self.app.srv.lan=False
+        self.app.srv.lan_url=""
+        self.app.srv.personal=True
+        self.app.srv.db_file=server.initialize(self.app.directory.name+"/local",personal=True)
+        employee = self.act("", "hr.save", code="T-1", name="Test employee", dept="Training",
+                            company="Example", contract="full", mode="monthly", rate=0,
+                            overtimeRate=0, scheduled=0, rev=0).body["id"]
+        pid = self.call("", "start", title="Equipment", owner=employee)["id"]
+        self.call("", "task", project=pid, title="Book room", owner=employee)
+        self.call("", "task", 400, project=pid, title="Missing", owner=test_server.key())
+        self.app.srv.db_file=server.initialize(self.app.directory.name+"/local",personal=True)
+        work = self.state("")["workflow"]
+        self.assertEqual(work["tasks"][0]["owner"], employee)
+        self.assertEqual(work["projects"][0]["owner"], employee)
+        self.assertEqual(len(work["tasks"]), 1)
+
+
 if __name__=="__main__":
     unittest.main()
